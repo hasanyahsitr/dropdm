@@ -1210,12 +1210,14 @@
                     >
                       <option value="gemini">Google Gemini</option>
                       <option value="openai">OpenAI</option>
+                      <option value="claude">Anthropic Claude</option>
+                      <option value="grok">xAI Grok</option>
                     </select></label
                   >
                   <label
                     >Model<input
                       x-model="services.ai.model"
-                      :placeholder="services.ai.provider==='gemini'?'gemini-2.5-flash':'gpt-4.1-mini'"
+                      :placeholder="({gemini:'gemini-2.5-flash',openai:'gpt-4.1-mini',claude:'claude-haiku-4-5',grok:'grok-4.7'})[services.ai.provider]"
                   /></label>
                 </div>
                 <label
@@ -1281,7 +1283,7 @@
                 </div>
                 <p x-show="client==='Gemini CLI'">~/.gemini/settings.json · /mcp list</p>
                 <p x-show="client==='Antigravity'">MCP → Manage MCP Servers → View raw config</p>
-                <p x-show="client==='Cursor'">~/.cursor/mcp.json</p>
+                <p x-show="client==='Cursor'||client==='Grok Build'">~/.cursor/mcp.json</p>
                 <p x-show="client==='Claude Desktop'">
                   claude_desktop_config.json · Node.js + mcp-remote
                 </p>

@@ -425,7 +425,15 @@ function panel() {
     two: false,
     key: '',
     client: 'Cursor',
-    clients: ['Cursor', 'Antigravity', 'Gemini CLI', 'Claude Desktop', 'ChatGPT', 'Responses API'],
+    clients: [
+      'Cursor',
+      'Antigravity',
+      'Gemini CLI',
+      'Grok Build',
+      'Claude Desktop',
+      'ChatGPT',
+      'Responses API',
+    ],
     approval: location.pathname === '/oauth/authorize',
     endpoint: location.origin + '/mcp',
     approve() {
@@ -482,14 +490,13 @@ function panel() {
             ? chat
             : {
                 mcpServers: {
-                  dropdm:
-                    this.client === 'Cursor'
-                      ? remote
-                      : this.client === 'Gemini CLI'
-                        ? { httpUrl: url, headers: remote.headers }
-                        : this.client === 'Antigravity'
-                          ? { serverUrl: url, headers: remote.headers }
-                          : desktop,
+                  dropdm: ['Cursor', 'Grok Build'].includes(this.client)
+                    ? remote
+                    : this.client === 'Gemini CLI'
+                      ? { httpUrl: url, headers: remote.headers }
+                      : this.client === 'Antigravity'
+                        ? { serverUrl: url, headers: remote.headers }
+                        : desktop,
                 },
               },
         null,

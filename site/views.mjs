@@ -1,3 +1,4 @@
+import { prompts } from './prompts.mjs'
 import { readFileSync } from 'node:fs'
 import { guides, useCases } from './more.mjs'
 import { icon as i, mark, landscape, avatar } from './icons.mjs'
@@ -16,8 +17,8 @@ export function page(lang, privacy, body) {
     ? t('Gizlilik | DropDM', 'Privacy | DropDM')
     : t('DropDM — Açık kaynak Instagram DM otomasyonu', 'DropDM — Open-source Instagram DM automation')
   const desc = t(
-    'Instagram yorumlarına otomatik mesaj gönder. DropDM’i kendi Cloudflare hesabında kur, tarayıcıda ücretsiz dene.',
-    'Turn Instagram comments into direct messages. Preview DropDM in your browser and deploy to your Cloudflare account.',
+    'Instagram yorumlarına otomatik mesaj gönder. DropDM’i kendi Cloudflare hesabında ücretsiz kotalar içinde kur.',
+    'Turn Instagram comments into direct messages. Review the setup guide and deploy to your Cloudflare account.',
   )
   return `<!doctype html>
 <html lang="${lang}"><head>
@@ -30,7 +31,6 @@ export function page(lang, privacy, body) {
 <nav id="nav" aria-label="${t('Ana menü', 'Main menu')}">
 ${[
   ['examples', t('Örnekler', 'Use cases')],
-  ['demo', t('Canlı demo', 'Live demo')],
   ['setup', t('Kurulum', 'Setup')],
   ['mcp', 'MCP'],
   ['compare', t('Karşılaştırma', 'Compare')],
@@ -42,14 +42,13 @@ ${ext(repo, i('github') + 'GitHub' + i('up'), 'gh')}
 <button type="button" id="menu" aria-haspopup="true" aria-expanded="false" aria-controls="nav" aria-label="${t('Menü', 'Menu')}">${i('menu')}</button></div>
 </div></header>
 <main>${body}</main>
-<footer><div class="wrap"><div class="row"><a class="brand" href="${home}">${mark}</a><div class="footlinks"><a href="${url(lang, true)}">${t('Gizlilik', 'Privacy')}</a>${ext(repo + '/blob/main/LICENSE', t('MIT lisansı', 'MIT license'))}${ext(repo + '/issues', t('Destek', 'Support'))}${ext(sponsors, i('heart') + ' GitHub Sponsors', 'support')}</div></div>
-<div class="fine"><small>${ext('https://aeonavis.com', 'Aeonavis')} · ${t('Hasan Yahşi tarafından açık kaynak olarak geliştirildi.', 'Open source by Hasan Yahşi.')}</small><small>DropDM · v0.3.0</small></div></div></footer></body></html>`
+<footer><div class="wrap"><div class="row"><a class="brand" href="${home}">${mark}</a><div class="footlinks"><a href="${url(lang, true)}">${t('Gizlilik', 'Privacy')}</a>${ext(repo + '/blob/main/LICENSE', t('MIT lisansı', 'MIT license'))}${ext(repo, 'GitHub')}${ext(sponsors, i('heart') + ' GitHub Sponsors', 'support')}</div></div>
+<div class="fine"><small>${ext('https://aeonavis.com', t('Aeonavis tarafından açık kaynak olarak geliştirildi', 'Open source by Aeonavis'))}</small><small>DropDM · v0.3.0</small></div></div></footer></body></html>`
 }
 
 export function landing(lang) {
   const t = langs(lang)
   const word = t('rehber', 'guide')
-  const trip = t('İtalya rehberi', 'Italy guide')
   return `<div class="intro"><div class="wrap hero">
 <div class="pitch">
 <div class="eyebrow"><span></span>${t('Açık kaynak Instagram otomasyonu', 'Open-source Instagram automation')}</div>
@@ -107,18 +106,7 @@ ${[
   .map(([ic, title, p]) => `<article>${i(ic)}<h3>${title}</h3><p>${p}</p></article>`)
   .join('')}
 </section>
-${useCases(t)}<section id="demo" class="wrap section"><div class="lab">
-<div><div class="eyebrow">${t('Canlı demo', 'Live demo')}</div><h2>${t('Kendi mesajını dene.', 'Try your own reply.')}</h2>
-<p>${t('Kelimeyi ve mesajı değiştir, ardından örnek bir yorum gönder. Demo yalnızca bu tarayıcıda çalışır.', 'Change the keyword and reply, then send a sample comment. This demo runs entirely in your browser.')}</p>
-<label>${t('Tetikleyici kelime', 'Trigger keyword')}<input id="keyword" maxlength="45" value="${word}"></label>
-<label>${t('Otomatik mesaj', 'Automatic reply')}<textarea id="message" rows="3" maxlength="320">${t('Selam {username}! İşte İtalya rehberin. 🍋', 'Hey {username}! Here’s your Italy guide. 🍋')}</textarea></label>
-<label>${t('Herkese açık yorum yanıtı', 'Public comment reply')}<input id="publicText" maxlength="180" value="${t('DM’den gönderdim! 🙌', 'Check your DMs! 🙌')}"></label><label>${t('Hızlı yanıt butonu', 'Quick reply button')}<input id="quickText" maxlength="20" value="${t('Linki gönder', 'Send link')}"></label><button class="reset" id="reset">${t('Örneğe dön', 'Reset example')}</button></div>
-<div class="sandbox"><div class="phoneTop">9:41 <i></i> ▮▮▮</div>
-<div class="account">${landscape}rota.studio<small>${t('Simülasyon', 'Simulation')}</small></div>
-<div class="conversation" aria-live="polite"><div class="msg user" id="sample">${word} 🙌</div><div class="publicView" id="publicView"></div><div class="msg auto" id="response"></div><div id="quickView"></div><small id="result"></small></div>
-<form id="try"><label for="comment">${t('Deniz’in yorumu', 'Deniz’s comment')}</label>
-<div class="composer"><input id="comment" maxlength="120" value="${word} 🙌" required><button aria-label="${t('Yorumu dene', 'Send test comment')}" type="submit">${i('send')}</button></div></form></div>
-</div></section>
+${useCases(t)}
 ${guide(lang)}
 ${guides(lang, t, ext, i)}
 ${comparison(lang)}
@@ -133,7 +121,10 @@ function guide(lang) {
         'GitHub ve Cloudflare hesaplarınla oturum aç. Dağıtım düğmesinden projeyi oluştur. D1 bağlantısının adı <code>DB</code> olarak kalsın. Tek gizli değişken olan <code>ADMIN_PASSWORD</code> için en az 16 karakterlik rastgele bir parola belirle. Dağıtım bitince kendi Worker adresinden panele gir.',
         'Sign in to GitHub and Cloudflare. Create the project with the deploy button. Keep the D1 binding named <code>DB</code>. Set <code>ADMIN_PASSWORD</code> to a unique random password of at least 16 characters. Sign in at your new Worker address.',
       ),
-      ext(deploy, i('cloud') + 'Deploy to Cloudflare' + i('up'), 'btn dark'),
+      ext(
+        'https://developers.cloudflare.com/workers/platform/deploy-buttons/',
+        t('Cloudflare rehberi', 'Cloudflare guide') + i('up'),
+      ),
     ],
     [
       t('Instagram hesabını bağla', 'Connect Instagram'),
@@ -146,8 +137,8 @@ function guide(lang) {
     [
       t('Webhook’u doğrula', 'Verify the webhook'),
       t(
-        'DropDM’in üçüncü adımındaki Webhook URL ve Verify Token değerlerini Meta’da <b>Configure webhooks</b> bölümüne kopyala. Doğrulayıp kaydet. <code>comments</code> ve <code>messages</code> alanlarını aç. Canlı yayın, sohbet başlangıcı ve DM bağlantıları için <code>live_comments</code>, <code>messaging_postbacks</code> ve <code>messaging_referral</code> ekle. Panelde Otomasyonlar → Meta araçları bölümünden ek alanlara abone ol. Verify Token adresi doğrular. DropDM, gelen olayların imzasını App Secret ile kontrol eder.',
-        'Copy the Webhook URL and Verify Token from step 3 into <b>Configure webhooks</b> in Meta. Verify and save, then enable <code>comments</code> and <code>messages</code>. For live comments, starters and referrals, add live_comments, messaging_postbacks and messaging_referral. Subscribe to extra fields under Automations → Meta tools. The Verify Token confirms your Worker URL. DropDM checks event signatures with the App Secret.',
+        'DropDM’in üçüncü adımındaki Webhook URL ve Verify Token değerlerini Meta’da <b>Configure webhooks</b> bölümüne kopyala. Doğrulayıp kaydet. <code>comments</code> ve <code>messages</code> alanlarını aç. Canlı yayın, sohbet başlangıcı ve bahsetmeler için <code>live_comments</code>, <code>messaging_postbacks</code> ve <code>mentions</code> alanlarını aç, Webhook Subscription anahtarını etkinleştir. DM bağlantıları için ayrıca <code>messaging_referral</code> ekle. Panelde Otomasyonlar → Meta araçları bölümünden ek alanlara abone ol. Verify Token adresi doğrular. DropDM, gelen olayların imzasını App Secret ile kontrol eder.',
+        'Copy the Webhook URL and Verify Token from step 3 into <b>Configure webhooks</b> in Meta. Verify and save, then enable <code>comments</code> and <code>messages</code>. For live comments, starters and mentions, add live_comments, messaging_postbacks and mentions. Turn on Webhook Subscription. Add messaging_referral for referral links. Subscribe to extra fields under Automations → Meta tools. The Verify Token confirms your Worker URL. DropDM checks event signatures with the App Secret.',
       ),
       ext(
         'https://developers.facebook.com/documentation/instagram-platform/webhooks/setup',
@@ -179,11 +170,42 @@ function guide(lang) {
       ? `<button type="button" class="shot" aria-label="${t('Büyüt', 'Enlarge')} · ${title}"><img loading="lazy" src="/assets/${lang}-${index}.png" alt="${title}">${i('zoom')}</button>`
       : `<div class="diagram"><div>${i('github')}GitHub</div>${i('arrow')}<div>${i('cloud')}Cloudflare</div>${i('arrow')}<div><img src="/mark.svg" alt="" width="32" height="32">DropDM</div></div>`,
   )
-  return `<section class="wrap section" id="setup"><div class="eyebrow">${t('Kurulum rehberi', 'Setup guide')}</div>
-<h2>${t('Beş adımda kendi panelini kur.', 'Your own panel in five steps.')}</h2>
+  return `<section class="wrap section" id="setup"><div class="eyebrow">${t('Kurulum merkezi', 'Setup center')}</div>
+<h2>${t('Nasıl kurmak istersin?', 'How would you like to start?')}</h2>
+<div class="options" role="tablist" aria-label="${t('Kurulum yolları', 'Setup options')}">${[
+    [
+      'self',
+      'cloud',
+      t('Kendin Kur', 'Do it yourself'),
+      t('5 dakika · Adım adım', '5 minutes · Step by step'),
+    ],
+    [
+      'agent',
+      'mcp',
+      t('Yapay Zekâ Ajanına Kurdur', 'Use an AI agent'),
+      'Claude Computer Use · ChatGPT Agent',
+    ],
+    [
+      'help',
+      'heart',
+      t('Anahtar Teslim Kurulum', 'Done-for-you setup'),
+      t('İçerik üreticileri ve ajanslar', 'Creators and agencies'),
+    ],
+  ]
+    .map(
+      ([id, ic, name, desc], n) =>
+        `<button role="tab" id="tab-${id}" aria-controls="${id}" aria-selected="${n === 0}" tabindex="${n === 0 ? 0 : -1}">${i(ic)}<strong>${name}</strong><small>${desc}</small></button>`,
+    )
+    .join('')}</div>
+<div role="tabpanel" id="agent" aria-labelledby="tab-agent" hidden class="quick"><h3>${t('Yapay zekâ kurulum asistanı', 'AI installation assistant')}</h3>
+<p>${t('Talimatı kopyala ve tarayıcıyı kullanabilen ajanına yapıştır. Giriş, parola, SMS ve gizli anahtar adımlarını her zaman kendin tamamla.', 'Copy these instructions into a browser agent. Always handle sign-in, passwords, SMS codes and secret keys yourself.')}</p>
+<textarea id="prompt" readonly aria-label="${t('Kurulum talimatı', 'Setup instructions')}">${prompts[lang]}</textarea><button class="btn primary" id="copy">${t('Promptu Kopyala', 'Copy prompt')}</button><span role="status" id="copied"></span></div>
+<div role="tabpanel" id="help" aria-labelledby="tab-help" hidden class="quick"><h3>${t('Kurulumla uğraşmak istemiyor musun?', 'Want us to handle setup?')}</h3><p>${t('Hesabın veya ajansın için 30 dakikada kendi Cloudflare hesabına anahtar teslim kuralım. Hesap ve izinlerin hazır olmalı. Meta inceleme süresi bu tahmine dahil değildir.', 'We can set up DropDM for you or your agency in 30 minutes in your Cloudflare account. Have your accounts and permissions ready. Meta review time is separate.')}</p><a class="btn primary" href="mailto:hasan@hasanyahsi.com?subject=DropDM%20Kurulum%20Destegi">${t('Kurulum desteği al', 'Contact us')}${i('arrow')}</a></div>
+<div role="tabpanel" id="self" aria-labelledby="tab-self">
+${ext(deploy, i('cloud') + 'Deploy to Cloudflare Workers' + i('up'), 'btn dark')}
 <p class="intro-text">${t('Hesapların ve izinlerin hazırsa yaklaşık 5 dakika sürer. Meta incelemesi ve dağıtım daha uzun sürebilir. Görseller örnek verilerle hazırlandı.', 'Allow about 5 minutes with your accounts and permissions ready. Deployment and Meta review can take longer. Screenshots use sample data.')}</p>
 <div class="steps">${steps.map(([title, text, link], index) => `<details name="setup"${index === 0 ? ' open' : ''}><summary><span>0${index + 1}</span>${title}<b>+</b></summary><div class="step"><div><p>${text}</p>${link}</div>${images[index]}</div></details>`).join('')}</div>
-<div class="row docs">${ext(repo + '/blob/main/' + t('README.tr.md', 'README.md'), t('Ayrıntılı kurulum rehberi', 'Full installation guide') + i('up'))}${ext(sponsors, i('heart') + t(' Projeyi destekle', ' Sponsor the project'), 'support')}</div>
+</div><div class="row docs">${ext(repo + '/blob/main/' + t('README.tr.md', 'README.md'), t('Ayrıntılı kurulum rehberi', 'Full installation guide') + i('up'))}${ext(sponsors, i('heart') + t(' Projeyi destekle', ' Sponsor the project'), 'support')}</div>
 <dialog id="lightbox"><button aria-label="${t('Kapat', 'Close')}">${i('close')}</button><img alt=""></dialog></section>`
 }
 
@@ -245,7 +267,7 @@ function comparison(lang) {
     ],
     [
       'BYOK AI',
-      'Gemini · OpenAI',
+      'Gemini · OpenAI · Claude · Grok',
       t('ManyChat AI seçenekleri pakete bağlı.', 'Manychat AI depends on plan.'),
     ],
     [

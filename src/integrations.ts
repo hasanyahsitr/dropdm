@@ -9,7 +9,7 @@ type Hook = { enabled: boolean; url: string; secret: string; events: EventName[]
 type Telegram = { enabled: boolean; token: string; chat: string; emails: boolean; filters: string }
 export type AI = {
   enabled: boolean
-  provider: 'gemini' | 'openai'
+  provider: 'gemini' | 'openai' | 'claude' | 'grok'
   key: string
   model: string
   knowledge: string
@@ -80,7 +80,7 @@ export async function configure(env: Env, body: Record<string, unknown>) {
     const knowledge = str('knowledge', 4000),
       model = str('model', 100)
     if (
-      (provider !== 'openai' && provider !== 'gemini') ||
+      (provider !== 'openai' && provider !== 'gemini' && provider !== 'claude' && provider !== 'grok') ||
       (model && !/^[a-zA-Z0-9._-]+$/.test(model)) ||
       (enabled && (!key || !model || !knowledge))
     )

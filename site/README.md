@@ -1,6 +1,6 @@
 # DropDM tanıtım sitesi
 
-Bu dizin Türkçe ve İngilizce tanıtım sayfalarını, demoyu ve kurulum rehberini içerir. Demo tarayıcıda çalışır. Worker, D1, Meta hesabı veya gizli değişken gerektirmez.
+Bu dizin Türkçe ve İngilizce tanıtım sayfalarını, üç seçenekli kurulum merkezini ve MCP rehberini içerir. Worker, D1, Meta hesabı veya gizli değişken gerektirmez.
 
 ## Yerel önizleme
 

@@ -36,6 +36,12 @@ Panelde **AI’a bağla (MCP)** bölümünden anahtar oluştur. Anahtarı güven
 
 ![Cursor bağlantısı](../site/public/assets/tr-mcp4.png)
 
+## Grok Build
+
+[Grok Build](https://grok.com/help/customization/mcp) için paneldeki Grok Build JSON’unu kişisel ~/.cursor/mcp.json dosyandaki mcpServers listesine ekle. Uygulamayı yeniden başlatıp Customize → MCPs bölümünü kontrol et. Anahtarı proje deposuna yazma.
+
+![Grok Build bağlantısı](../site/public/assets/tr-mcp5.png)
+
 ### İlk deneme
 
 “DropDM otomasyonlarımı ve son 24 saatteki mesaj sayısını göster. Değişiklik yapma.”

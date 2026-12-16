@@ -21,7 +21,10 @@ for (const [path, lang] of [
     const url = new URL(ref, origin + path)
     if (url.origin !== origin) {
       assert.equal(attr, 'href')
-      assert.equal(url.protocol, 'https:')
+      assert.ok(
+        url.protocol === 'https:' ||
+          ref === 'mailto:hasan@hasanyahsi.com?subject=DropDM%20Kurulum%20Destegi',
+      )
       continue
     }
     const target = url.pathname + (url.pathname.endsWith('/') ? 'index.html' : '')
@@ -29,11 +32,15 @@ for (const [path, lang] of [
     if (url.hash) assert.ok(read(target).includes('id="' + url.hash.slice(1) + '"'), ref)
   }
   if (!path.includes('privacy')) {
-    assert.equal((html.match(/class="shot"/g) || []).length, 10)
-    assert.ok(html.includes('id="try"'))
+    assert.equal((html.match(/class="shot"/g) || []).length, 11)
+    assert.doesNotMatch(html, /id="demo"|#demo|unsplash|James Dant|id="try"/i)
+    assert.equal((html.match(/role="tab"/g) || []).length, 3)
+    assert.ok(html.includes('id="prompt"'))
+    assert.ok(html.includes('messaging_postbacks'))
+    assert.ok(html.includes('id="copy"'))
     assert.ok(html.includes('https://deploy.workers.cloudflare.com/'))
   }
 }
 assert.match(read('/_headers'), /default-src 'none'/)
 assert.doesNotMatch(read('/ui.js'), /\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket)\b/)
-console.log('Dört sayfa, yerel bağlantılar, demo ve kaynaklar doğrulandı.')
+console.log('Dört sayfa, yerel bağlantılar, kurulum merkezi ve kaynaklar doğrulandı.')

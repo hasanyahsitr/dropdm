@@ -2,7 +2,22 @@
 
 [**Türkçe rehber**](README.tr.md) · [Guided setup with ChatGPT or Claude](SETUP_WITH_AI.md) · [MIT](LICENSE)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hasanyahsitr/dropdm)
+## Three ways to install
+
+### 1. Set it up yourself
+
+[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hasanyahsitr/dropdm)
+
+[Follow the illustrated steps](https://dropdm.aeonavis.io/en/#setup). Allow about five minutes with accounts and permissions ready. Meta review may take longer.
+
+### 2. AI agent setup (Claude Computer Use / ChatGPT Agent)
+
+[Copy the English setup prompt](https://dropdm.aeonavis.io/en/#agent) or open [SETUP_WITH_AI.md](SETUP_WITH_AI.md). You handle sign-in, passwords, 2FA and secrets manually. Never paste credentials in chat. Stop for any Meta cooldown and resume after the stated wait.
+
+### 3. Done-for-you setup
+
+[Request setup support](mailto:hasan@hasanyahsi.com?subject=DropDM%20Kurulum%20Destegi) for creators or agencies. Budget 30 minutes with accounts and permissions ready. Hosting, optional support and third-party services are separate.
+
 
 Turn Instagram comments into private replies. A self-hosted ManyChat alternative for one professional Instagram account per deployment. Choose Turkish or English in the dashboard. Send a single message or wait for a Quick Reply before sending the link.
 
@@ -14,6 +29,8 @@ The panel starts in your device's light or dark theme. Use the sun or moon in th
 
 Search automations by name, keyword or media ID. The editor previews the opening DM and optional follow-up with a sample username. Previewing a message does not send it.
 
+[Grok Build MCP and client guides](docs/MCP.md)
+
 ## Quick start with v0.3.0
 
 1. After setup, select **Automations → TESTDM**, review the target and save. Comment TESTDM from another eligible account. The first test needs no MCP or AI account.
@@ -22,7 +39,7 @@ Search automations by name, keyword or media ID. The editor previews the opening
 
 - **Outgoing webhook** sends background HTTPS POST requests to n8n, Make or Zapier. Select `automation.triggered`, `button.clicked`, `email.collected` or `tag.added` (new matching hot tags). JSON includes `id`, `timestamp`, `event`, `user_id`, `username`, `automation_id`, `automation_name`, `message` and optionally `email` or `tag`. Tests use `test`. Verify `X-DropDM-Signature` against `sha256=` followed by lowercase HMAC-SHA256 hex over the exact body. Deduplicate by event ID. No automatic retries.
 - **Telegram** uses a BotFather token and a chat ID. Start the bot before testing. Notify on collected email, keywords or new tags. Explain data transfers to your contacts.
-- **BYOK** accepts a Gemini or OpenAI API key, model ID and public FAQ. Only unmatched, eligible text DMs go to your provider with the FAQ. Limit one request per person per minute within 24 hours. Configure a default reply for failures. STOP, paused contacts and ongoing flows take priority. Providers may charge.
+- **BYOK** accepts a Gemini, OpenAI, Anthropic Claude or xAI Grok API key, model ID and public FAQ. Only unmatched, eligible text DMs go to your provider with the FAQ. Limit one request per person per minute within 24 hours. Configure a default reply for failures. STOP, paused contacts and ongoing flows take priority. Providers may charge.
 - **Upgrades** require the original D1 binding, salt and admin password. Migrations run on first access. Update the Meta callback and MCP clients when changing Worker URLs. Keep one scheduler active. Existing encrypted settings need the original password. A fresh installation uses its own D1.
 
 ## Dashboard features

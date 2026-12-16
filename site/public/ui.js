@@ -16,100 +16,61 @@ document.addEventListener('click', (e) => {
 })
 function langLink() {
   const hash = location.hash
-  $('#lang').hash = /^#(features|examples|mcp|integrations|demo|setup|compare|safety)$/.test(hash)
+  $('#lang').hash = /^#(features|examples|mcp|integrations|agent|help|setup|compare|safety)$/.test(hash)
     ? hash
     : ''
 }
 window.addEventListener('hashchange', langLink)
 langLink()
 
-if ($('#try')) {
-  const key = $('#keyword'),
-    reply = $('#message'),
-    comment = $('#comment'),
-    sample = $('#sample'),
-    output = $('#response'),
-    result = $('#result')
-  const pub = $('#publicText'),
-    quick = $('#quickText')
-  const fold = (v) =>
-    v.trim().normalize('NFC').toLocaleLowerCase('tr-TR').replaceAll('ı', 'i').replaceAll('i\u0307', 'i')
-  function preview(sent) {
-    const keyword = fold(key.value),
-      text = fold(comment.value)
-    const stopped = ['durdur', 'stop'].includes(text)
-    const valid = !!(keyword && text && reply.value.trim())
-    const matched = valid && !stopped && text.includes(keyword)
-    sample.textContent = comment.value.trim() || '…'
-    for (const [el, field] of [
-      [$('#publicView'), pub],
-      [$('#quickView'), quick],
-    ]) {
-      el.hidden = !matched || !field.value.trim()
-      el.textContent = field.value.trim().replaceAll('{username}', 'deniz')
+if ($('#setup')) {
+  const tabs = [...document.querySelectorAll('[role="tab"]')]
+  function select(id) {
+    for (const tab of tabs) {
+      const active = tab.getAttribute('aria-controls') === id
+      tab.setAttribute('aria-selected', String(active))
+      tab.tabIndex = active ? 0 : -1
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !active
     }
-    output.hidden = !matched
-    output.textContent = matched ? reply.value.trim().replaceAll('{username}', 'deniz') : ''
-    result.textContent = !valid
-      ? tr
-        ? 'Üç alanı da doldur.'
-        : 'Complete all three fields.'
-      : stopped
-        ? tr
-          ? 'DM’de STOP veya DURDUR otomasyonu durdurur.'
-          : 'STOP or DURDUR in DMs stops automation.'
-        : !matched
-          ? tr
-            ? 'Kelime eşleşmedi. Mesaj gönderilmez.'
-            : 'No match. No message would be sent.'
-          : sent
-            ? tr
-              ? '✓ Eşleşti. Demo tamamlandı. Gerçek DM gönderilmedi.'
-              : '✓ Match! Simulation complete. No DM sent.'
-            : tr
-              ? 'Canlı önizleme · Gerçek DM gönderilmez.'
-              : 'Live preview · No real messages.'
-    if (sent && matched && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-      output.animate(
-        [
-          { opacity: 0.15, transform: 'translateY(9px)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        { duration: 350 },
-      )
+    $('#lang').hash = id === 'self' ? 'setup' : id
   }
-  let edited = false
-  key.addEventListener('input', () => {
-    if (!edited) comment.value = key.value.trim() ? key.value.trim() + ' 🙌' : ''
-    preview(false)
-  })
-  comment.addEventListener('input', () => {
-    edited = true
-    preview(false)
-  })
-  for (const field of [reply, pub, quick]) field.addEventListener('input', () => preview(false))
-  document.querySelectorAll('[data-key]').forEach(
-    (link) =>
-      (link.onclick = () => {
-        edited = false
-        key.value = link.dataset.key
-        reply.value = link.dataset.dm
-        quick.value = link.dataset.label
-        comment.value = key.value + ' 🙌'
-        pub.value = pub.defaultValue
-        preview(false)
-      }),
-  )
-  $('#try').onsubmit = (e) => {
-    e.preventDefault()
-    preview(true)
+  function pick(tab) {
+    const id = tab.getAttribute('aria-controls')
+    history.replaceState(null, '', '#' + (id === 'self' ? 'setup' : id))
+    select(id)
   }
-  $('#reset').onclick = () => {
-    edited = false
-    for (const el of [key, reply, comment, pub, quick]) el.value = el.defaultValue
-    preview(false)
+  for (const [n, tab] of tabs.entries()) {
+    tab.onclick = () => pick(tab)
+    tab.onkeydown = (e) => {
+      const next = { ArrowLeft: (n + 2) % 3, ArrowRight: (n + 1) % 3, Home: 0, End: 2 }[e.key]
+      if (next === undefined) return
+      e.preventDefault()
+      tabs[next].focus()
+      pick(tabs[next])
+    }
   }
-  preview(false)
+  const route = () => {
+    const name = location.hash.slice(1)
+    if (['agent', 'help', 'setup'].includes(name)) {
+      select(name === 'setup' ? 'self' : name)
+      if (name !== 'setup') $('#setup').scrollIntoView()
+    }
+  }
+  window.addEventListener('hashchange', route)
+  route()
+  $('#copy').onclick = async () => {
+    const field = $('#prompt')
+    try {
+      await navigator.clipboard.writeText(field.value)
+      $('#copied').textContent = tr ? '✓ Kopyalandı' : '✓ Copied'
+    } catch {
+      field.focus()
+      field.select()
+      $('#copied').textContent = tr
+        ? 'Metin seçildi. Kopyala komutunu kullan.'
+        : 'Text selected. Use Copy.'
+    }
+  }
   const modal = $('#lightbox')
   document.querySelectorAll('.shot').forEach(
     (button) =>

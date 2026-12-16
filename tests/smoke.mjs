@@ -790,3 +790,29 @@ test('A Worker address change keeps previous verification, account, history and 
   assert.deepEqual(await snapshot(), baseline)
   assert.equal((await api('dashboard')).stats.total, logs)
 })
+
+for (const [provider, path, user, answer] of [
+  ['claude', '/v1/messages', '1911', 'Claude answer'],
+  ['grok', '/v1/responses', '1912', 'Grok answer'],
+])
+  test(provider + ' BYOK, separate credentials, request and response filtering', async () => {
+    const key = randomUUID(),
+      settings = { kind: 'ai', enabled: true, provider, model: provider + '-test', knowledge: 'FAQ' }
+    await api('services', 'PUT', settings, 400)
+    const saved = await api('services', 'PUT', { ...settings, key })
+    assert.equal(saved.ai.key, '')
+    assert.equal(await emit(inbound(user, { message: { text: 'hi', mid: randomUUID() } })), 'sent')
+    const sent = external.ai.at(-1)
+    assert.equal(sent.path, path)
+    assert.equal(sent.body.model, settings.model)
+    assert.equal(calls.at(-1).message.text, answer)
+    if (provider === 'claude') {
+      assert.equal(sent.version, '2023-06-01')
+      assert.equal(sent.body.messages[0].content, 'hi')
+      assert.equal(sent.key, key)
+    } else {
+      assert.equal(sent.key, 'Bearer ' + key)
+      assert.equal(sent.body.input[1].content, 'hi')
+      assert.equal(sent.body.store, false)
+    }
+  })

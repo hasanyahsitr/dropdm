@@ -2,7 +2,22 @@
 
 [English](README.md) · [Yapay zekâ ile adım adım kurulum](SETUP_WITH_AI.md) · [MIT lisansı](LICENSE)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hasanyahsitr/dropdm)
+## Üç seçenekli kurulum merkezi
+
+### 1. Kendin kur
+
+[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hasanyahsitr/dropdm)
+
+[Görsel kurulum rehberini aç](https://dropdm.aeonavis.io/#setup). Hesaplar ve izinler hazırsa yaklaşık beş dakika sürer. Meta inceleme süresi değişebilir.
+
+### 2. AI Ajanla Kurulum (Claude Computer Use / ChatGPT Agent)
+
+[Türkçe talimatı kopyala](https://dropdm.aeonavis.io/#agent) veya [SETUP_WITH_AI.md](SETUP_WITH_AI.md) dosyasını aç. Giriş, parola, 2FA ve gizli anahtar işlemlerini kendin tamamla. Sohbete gizli bilgi yazma. Meta bekleme süresi verirse belirtilen süre sonunda devam et.
+
+### 3. Anahtar teslim kurulum
+
+İçerik üreticileri ve ajanslar [kurulum desteği isteyebilir](mailto:hasan@hasanyahsi.com?subject=DropDM%20Kurulum%20Destegi). Hesap ve izinler hazırsa tahmini süre 30 dakikadır. Barındırma, isteğe bağlı destek ve harici hizmetler ayrı değerlendirilir.
+
 
 DropDM, Instagram yorumlarına otomatik özel mesaj gönderen açık kaynaklı bir ManyChat alternatifidir. Her kurulum bir profesyonel hesabı yönetir. Tek mesaj gönderebilir veya bağlantıyı paylaşmadan önce kullanıcının hızlı yanıt düğmesine basmasını bekleyebilirsin.
 
@@ -14,6 +29,8 @@ DropDM, Instagram yorumlarına otomatik özel mesaj gönderen açık kaynaklı b
 
 Otomasyonları ad, tetikleyici kelime veya gönderi kimliğiyle ara. Düzenleyicide açılış mesajını ve isteğe bağlı ikinci mesajı örnek bir kullanıcı adıyla önizleyebilirsin. Önizleme sırasında DM gönderilmez.
 
+[Grok Build ve diğer MCP istemcileri](docs/MCP.md)
+
 ## v0.3.0 ile hızlı başlangıç
 
 1. Kurulumdan sonra **Otomasyonlar → TESTDM** seç. Hedef gönderiyi kontrol edip kaydet. İzinli başka bir hesaptan yeni bir TESTDM yorumu gönder. İlk örnek için MCP, webhook entegrasyonu veya ücretli yapay zekâ hesabı gerekmez.
@@ -22,7 +39,7 @@ Otomasyonları ad, tetikleyici kelime veya gönderi kimliğiyle ara. Düzenleyic
 
 - **Webhook** için n8n, Make veya Zapier üretim HTTPS adresini ve olayları seç. Olaylar `automation.triggered`, `button.clicked`, `email.collected` ve `tag.added` olarak adlandırılır. Sonuncusu belirlediğin sıcak etiket ilk eklendiğinde çalışır. JSON içinde `id`, `timestamp`, `event`, `user_id`, `username`, `automation_id`, `automation_name`, `message` ve olaya göre `email` veya `tag` bulunur. Test olayı `test` adını kullanır. İmza için ham gövdenin HMAC-SHA256 sonucunu küçük harfli hex biçiminde hesapla ve `sha256=` önekiyle birlikte `X-DropDM-Signature` başlığına karşı doğrula. Alıcıda aynı olay kimliğini iki kez işleme. Bildirimler arka planda, otomatik tekrar olmadan gönderilir.
 - **Telegram** için BotFather ile bot oluştur, botla sohbet başlat ve kendi Chat ID değerini gir. Tüm izinli e-postaları ve/veya seçtiğin kelimeleri, yeni etiketleri bildir. İlgili kişilere veri aktarımını açıkla.
-- **BYOK** için Gemini veya OpenAI hesabının API anahtarını, erişimin olan model adını ve yalnızca paylaşılabilir bilgileri gir. Uygun kural bulunmayan doğrudan mesajlarda 24 saat içinde kişi başına dakikada bir istek yapılır. Hata halinde etkin varsayılan yanıt kuralına geçilir. Metin ve SSS sağlayıcıya gider, ücret doğabilir. STOP, insan tarafından duraklatma ve devam eden akışlar önceliklidir.
+- **BYOK** için Gemini, OpenAI, Anthropic Claude veya xAI Grok hesabının API anahtarını, erişimin olan model adını ve yalnızca paylaşılabilir bilgileri gir. Uygun kural bulunmayan doğrudan mesajlarda 24 saat içinde kişi başına dakikada bir istek yapılır. Hata halinde etkin varsayılan yanıt kuralına geçilir. Metin ve SSS sağlayıcıya gider, ücret doğabilir. STOP, insan tarafından duraklatma ve devam eden akışlar önceliklidir.
 - **Yükseltme** için mevcut D1 bağlantısını, salt değerini ve `ADMIN_PASSWORD` parolanı koru. Veritabanını ilk istekte günceller. Yeni Worker adresine geçiyorsan Meta callback URL’ini ve MCP istemcilerini de güncelle, yalnızca bir zamanlayıcı çalıştır. Eski şifreleme bilgileri parola olmadan açılamaz. Yeni kurulum kendi D1 veritabanını oluşturur.
 
 ## Panel özellikleri

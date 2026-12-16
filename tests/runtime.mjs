@@ -36,11 +36,37 @@ export function start() {
           external.telegram.push(await req.json())
           return Response.json({ ok: true })
         }
-        if (['api.openai.com', 'generativelanguage.googleapis.com'].includes(url.hostname)) {
+        if (
+          [
+            'api.openai.com',
+            'generativelanguage.googleapis.com',
+            'api.anthropic.com',
+            'api.x.ai',
+          ].includes(url.hostname)
+        ) {
           external.ai.push({
             body: await req.json(),
-            key: req.headers.get('x-goog-api-key') || req.headers.get('authorization'),
+            path: url.pathname,
+            version: req.headers.get('anthropic-version'),
+            key:
+              req.headers.get('x-api-key') ||
+              req.headers.get('x-goog-api-key') ||
+              req.headers.get('authorization'),
           })
+          if (url.hostname === 'api.anthropic.com')
+            return Response.json({
+              content: [
+                { type: 'thinking', text: 'hidden' },
+                { type: 'text', text: 'Claude answer' },
+              ],
+            })
+          if (url.hostname === 'api.x.ai')
+            return Response.json({
+              output: [
+                { type: 'reasoning' },
+                { type: 'message', content: [{ type: 'output_text', text: 'Grok answer' }] },
+              ],
+            })
           if (external.fail) return new Response(null, { status: 429 })
           return Response.json(
             url.hostname === 'api.openai.com'

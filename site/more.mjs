@@ -70,7 +70,7 @@ export function useCases(t) {
       t('Kayıt ol', 'Sign up'),
     ],
   ]
-  return `<section id="examples" class="wrap section"><div class="eyebrow">${t('Kullanım örnekleri', 'Use cases')}</div><h2>${t('Sen ne paylaşmak istersin?', 'What will you share?')}</h2><p class="intro-text">${t('Bir örnek seç. Yorumdan ilk mesaja kadar olan kısmı hesap bağlamadan dene. Diğer adımları kendi panelinde ekleyebilirsin.', 'Pick a sample to preview the first reply without connecting an account. Set up further steps in your own dashboard.')}</p><div class="examples">${examples.map(([tr, en, title, desc, dm, button]) => `<a href="#demo" data-key="${t(tr, en)}" data-dm="${dm}" data-label="${button}"><small>${t(tr, en)} ↗</small><h3>${title}</h3><p>${desc}</p></a>`).join('')}</div></section>`
+  return `<section id="examples" class="wrap section"><div class="eyebrow">${t('Kullanım örnekleri', 'Use cases')}</div><h2>${t('Sen ne paylaşmak istersin?', 'What will you share?')}</h2><p class="intro-text">${t('Her örnekte tetikleyici kelimeyi, açılış mesajını ve isteğe bağlı düğmeyi kendi panelinde düzenleyebilirsin.', 'Customize the keyword, opening message and optional button for each example in your dashboard.')}</p><div class="examples">${examples.map(([tr, en, title, desc, dm, button]) => `<article><small>${t(tr, en)}</small><h3>${title}</h3><p>${desc}</p><details><summary>${t('Örnek mesaj', 'Sample reply')}</summary><p>${dm}</p><small>${button}</small></details></article>`).join('')}</div></section>`
 }
 export function guides(lang, t, ext, i) {
   const clients = [
@@ -119,6 +119,15 @@ export function guides(lang, t, ext, i) {
       ),
       'https://cursor.com/docs/context/mcp',
     ],
+    [
+      'Grok Build',
+      'url',
+      t(
+        'Grok Build sekmesindeki JSON’u kişisel ~/.cursor/mcp.json dosyandaki mcpServers listesine ekle. Yeniden başlat, Customize → MCPs bölümünde araçları kontrol et. Anahtarı proje dosyasında paylaşma.',
+        'Merge the Grok Build JSON into mcpServers in your personal ~/.cursor/mcp.json. Restart and check Customize → MCPs. Keep the key out of shared project files.',
+      ),
+      'https://grok.com/help/customization/mcp',
+    ],
   ]
   const shot = (key, title) =>
     `<button type="button" class="shot" aria-label="${title}"><img loading="lazy" src="/assets/${lang}-${key}.png" alt="DropDM · ${title}">${i('zoom')}</button>`
@@ -130,5 +139,5 @@ export function guides(lang, t, ext, i) {
  <div class="quick"><b>${t('İlk deneme', 'First request')}</b><p>${t('“DropDM otomasyonlarımı listele ve son 24 saatte gönderilen DM sayısını göster. Hiçbir şey değiştirme.” Altı araç görünmüyorsa bağlantıyı yenile. 401 hatasında anahtarı veya OAuth oturumunu kontrol et. Düzenlemeden önce kural kimliğini doğrula.', '“List DropDM automations and show how many DMs were sent in the last 24 hours. Make no changes.” Refresh if six tools are missing. For 401, check the key or reconnect OAuth. Verify the rule ID before editing.')}</p></div></section>
  <section class="wrap section" id="integrations"><div class="eyebrow">${t('İsteğe bağlı', 'Optional')}</div><h2>${t('Entegrasyonları bağla.', 'Connect your tools.')}</h2><div class="step"><div><h3>n8n · Make · Zapier</h3><p>${t('Ayarlar → Entegrasyonlar’da bir POST webhook’unun üretim HTTPS adresini ve olayları seç. İstersen imzalama sırrı ekle. Kaydet ve test gönder. Alıcıda ham gövdenin HMAC-SHA256 imzasını X-DropDM-Signature ile karşılaştır.', 'In Settings → Integrations add a production HTTPS POST webhook and select events. Optionally add a signing secret. Save, test and verify the HMAC-SHA256 of the raw body against X-DropDM-Signature.')}</p>
  <h3>Telegram</h3><p>${t('BotFather ile bot oluştur, botuna /start gönder. Bot Token ve Chat ID gir. E-posta veya kelime filtresi seç, kaydet ve test et.', 'Create a bot via BotFather, send it /start and enter its token and chat ID. Select emails or keywords, save and send a test.')}</p>
- <h3>Gemini · OpenAI</h3><p>${t('Sağlayıcıyı seç, API anahtarını, model kimliğini ve herkese açık SSS’ni ekle. Etkinleştirip kaydet. Kuralsız bir DM ile dene. Hata durumunda kullanılacak varsayılan yanıtı Otomasyonlar’dan ekle. Sağlayıcı ücret alabilir.', 'Select a provider, add your API key, model ID and public FAQ. Enable, save and try an unmatched DM. Add a default automation for failures. Provider fees may apply.')}</p></div>${shot('services', t('Entegrasyonlar', 'Integrations'))}</div></section>`
+ <h3>Gemini · OpenAI · Claude · Grok</h3><p>${t('Sağlayıcıyı seç, API anahtarını, model kimliğini ve herkese açık SSS’ni ekle. Etkinleştirip kaydet. Kuralsız bir DM ile dene. Hata durumunda kullanılacak varsayılan yanıtı Otomasyonlar’dan ekle. Sağlayıcı ücret alabilir.', 'Select a provider, add your API key, model ID and public FAQ. Enable, save and try an unmatched DM. Add a default automation for failures. Provider fees may apply.')}</p></div>${shot('services', t('Entegrasyonlar', 'Integrations'))}</div></section>`
 }
