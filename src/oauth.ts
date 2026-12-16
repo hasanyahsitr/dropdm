@@ -4,7 +4,7 @@ import { type App, random, get, set, digest, equal } from './storage'
 // Single-owner OAuth bridge. Only the ChatGPT callback is allowed.
 // A key rotation/revocation invalidates both pending codes and grants.
 const redirect = 'https://chatgpt.com/connector_platform_oauth_redirect'
-const scope = 'opendm'
+const scope = 'dropdm'
 const client = (origin: string) => digest(origin + ':' + redirect)
 const resource = (origin: string) => origin + '/mcp'
 const routes = new Hono<App>()

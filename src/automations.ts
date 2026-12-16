@@ -15,6 +15,7 @@ export type Options = {
   any: boolean
   next: number
   replies: string
+  fail_open: boolean
   gate: string
   retry: string
   alternate: string
@@ -62,7 +63,10 @@ export function numeric(value: unknown): number {
 }
 type Row = Omit<Rule, 'options'> & { options: string }
 export function decode(row: Row): Rule {
-  return { ...row, options: { trigger: 'comment', exclude: '', ...JSON.parse(row.options) } }
+  return {
+    ...row,
+    options: { trigger: 'comment', exclude: '', fail_open: true, ...JSON.parse(row.options) },
+  }
 }
 export async function list(db: D1Database, active = false) {
   const sql = active
@@ -78,6 +82,7 @@ const minutes = (value: unknown) => {
 }
 function options(value: unknown, two: boolean): Options {
   const v = (value ?? {}) as Record<string, unknown>
+  if (v.fail_open !== undefined && typeof v.fail_open !== 'boolean') throw new Invalid()
   const trigger = (v.trigger ?? 'comment') as Options['trigger']
   if (!triggers.includes(trigger)) throw new Invalid()
   const str = (name: string, max = 1000) => field(v[name], max, true)
@@ -94,6 +99,7 @@ function options(value: unknown, two: boolean): Options {
     alternate: str('alternate'),
     tag: str('tag', 60),
     track: v.track === true,
+    fail_open: v.fail_open !== false,
     gate: two ? str('gate') : '',
     retry: str('retry', 20) || (lang === 'tr' ? 'Tekrar kontrol et' : 'Check again'),
     choice: two ? str('choice', 20) : '',

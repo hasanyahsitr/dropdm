@@ -19,6 +19,7 @@ const blank = () => ({
     next: 0,
     replies: '',
     gate: '',
+    fail_open: true,
     retry: '',
     alternate: '',
     choice: '',
@@ -50,8 +51,31 @@ function panel() {
         ['inbox', 'chat', this.t('Gelen kutusu', 'Inbox')],
         ['logs', 'history', this.t('Mesaj geçmişi', 'Message history')],
         ['setup', 'instagram', this.t('Instagram kurulumu', 'Instagram setup')],
+        ['services', 'grid', this.t('Ayarlar · Entegrasyonlar', 'Settings · Integrations')],
         ['mcp', 'plug', this.t('AI’a bağla (MCP)', 'Connect AI (MCP)')],
       ]
+    },
+    services: { hook: { events: [] }, telegram: {}, ai: {} },
+    get serviceEvents() {
+      return [
+        ['automation.triggered', this.t('Otomasyon tetiklendi', 'Automation triggered')],
+        ['button.clicked', this.t('Butona tıklandı', 'Button clicked')],
+        ['email.collected', this.t('E-posta toplandı', 'Email collected')],
+        ['tag.added', this.t('Sıcak etiket eklendi', 'Hot tag added')],
+      ]
+    },
+    saveService(kind) {
+      return this.run(async () => {
+        const saved = await this.api('services', 'PUT', { ...this.services[kind], kind })
+        this.services[kind] = saved[kind]
+        this.toast(this.t('Ayarlar kaydedildi.', 'Settings saved.'))
+      })
+    },
+    testService(kind) {
+      return this.run(async () => {
+        await this.api('services/test', 'POST', { kind })
+        this.toast(this.t('Test gönderildi.', 'Test sent.'))
+      })
     },
     get title() {
       return this.menu.find((row) => row[0] === this.tab)?.[2]
@@ -75,7 +99,7 @@ function panel() {
       return this.theme === 'dark'
     },
     get guide() {
-      return 'https://github.com/hasanyahsitr/opendm/blob/main/' + this.t('README.tr.md', 'README.md')
+      return 'https://github.com/hasanyahsitr/dropdm/blob/main/' + this.t('README.tr.md', 'README.md')
     },
     get summary() {
       const { rules, stats } = this.dashboard
@@ -401,7 +425,7 @@ function panel() {
     two: false,
     key: '',
     client: 'Cursor',
-    clients: ['Cursor', 'Claude Desktop', 'ChatGPT', 'Responses API'],
+    clients: ['Cursor', 'Antigravity', 'Gemini CLI', 'Claude Desktop', 'ChatGPT', 'Responses API'],
     approval: location.pathname === '/oauth/authorize',
     endpoint: location.origin + '/mcp',
     approve() {
@@ -443,20 +467,31 @@ function panel() {
         tools: [
           {
             type: 'mcp',
-            server_label: 'opendm',
+            server_label: 'dropdm',
             server_url: url,
             authorization: key,
             require_approval: 'always',
           },
         ],
       }
-      const plugin = { mcpServers: { opendm: { type: 'http', url } } }
+      const plugin = { mcpServers: { dropdm: { type: 'http', url } } }
       return JSON.stringify(
         this.client === 'ChatGPT'
           ? plugin
           : this.client === 'Responses API'
             ? chat
-            : { mcpServers: { opendm: this.client === 'Cursor' ? remote : desktop } },
+            : {
+                mcpServers: {
+                  dropdm:
+                    this.client === 'Cursor'
+                      ? remote
+                      : this.client === 'Gemini CLI'
+                        ? { httpUrl: url, headers: remote.headers }
+                        : this.client === 'Antigravity'
+                          ? { serverUrl: url, headers: remote.headers }
+                          : desktop,
+                },
+              },
         null,
         2,
       )
@@ -478,6 +513,10 @@ function panel() {
             password: this.t('Parola hatalı.', 'Incorrect password.'),
             session: this.t('Oturum sona erdi.', 'Session expired.'),
             limit: this.t('10 dakika sonra tekrar dene.', 'Try again in 10 minutes.'),
+            delivery: this.t(
+              'Test başarısız. Kayıtlı bilgileri kontrol et.',
+              'Delivery failed. Check saved settings.',
+            ),
             invalid: this.t(
               'Alanları kontrol et. STOP ve DURDUR düğme adı olamaz.',
               'Check the fields. STOP and DURDUR are reserved.',
@@ -510,6 +549,10 @@ function panel() {
       return data
     },
     async init() {
+      window.addEventListener('hashchange', () => {
+        const target = location.hash.slice(1)
+        if (this.signed && this.menu.some((row) => row[0] === target)) this.go(target)
+      })
       compactScreen.addEventListener('change', (e) => {
         this.mobile = e.matches
         this.drawer = false
@@ -532,10 +575,11 @@ function panel() {
       if (this.approval) return
       this.secretOnly = false
       this.creds.account = this.state.account || ''
-      this.step = this.state.tested ? 4 : this.state.account ? 3 : 1
+      this.step = this.state.previousWebhook ? 3 : this.state.tested ? 4 : this.state.account ? 3 : 1
       if (!this.state.tested || location.pathname === '/setup') this.nav('setup')
       else {
         await this.refresh()
+        if (location.hash === '#services') this.services = await this.api('services')
         if (location.hash === '#inbox') await this.loadPeople()
         this.nav(
           this.menu.some((row) => row[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'home',
@@ -581,7 +625,7 @@ function panel() {
     test() {
       return this.run(async () => {
         this.result = await this.api('test', 'POST')
-        this.state.tested = this.result.ok ? this.result.username : null
+        if (this.result.verified) this.state.tested = this.result.ok ? this.result.username : null
       })
     },
     async copy(text) {
@@ -598,9 +642,33 @@ function panel() {
     go(tab = 'home') {
       return this.run(async () => {
         if (['home', 'rules', 'logs'].includes(tab)) await this.refresh()
+        if (tab === 'services') this.services = await this.api('services')
         if (tab === 'inbox') await this.loadPeople(this.tab === 'inbox' ? this.offset : 0)
         this.nav(tab)
       })
+    },
+    starter(kind) {
+      const samples = {
+        test: [
+          'TESTDM',
+          this.t('Merhaba {username}! Mesajın ulaştı. ✅', 'Hi {username}! Your comment reached me. ✅'),
+        ],
+        price: [
+          this.t('FİYAT', 'PRICE'),
+          this.t(
+            'Selam {username}, hangi ürünün fiyatını öğrenmek istersin?',
+            'Hi {username}, which item would you like a quote for?',
+          ),
+        ],
+        book: [
+          this.t('RANDEVU', 'BOOK'),
+          this.t('Merhaba {username}, hangi gün sana uygun?', 'Hi {username}, what day works for you?'),
+        ],
+      }
+      const [keywords, opening] = samples[kind]
+      const draft = blank()
+      Object.assign(draft, { name: keywords, keywords, opening })
+      this.edit(draft)
     },
     edit(rule) {
       this.form = rule

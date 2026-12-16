@@ -4,6 +4,7 @@ import { type App, init, get, set, random, digest, equal, saveAccount, readAccou
 import { activity, field, Invalid, list, logs, numeric, save, stats, toggle } from './automations'
 import { testConnection, graph, media, describe } from './graph'
 import { contacts, editContact, manual, thread, sheets, insights } from './contacts'
+import { configure, dispatcher, masked, readConfig, testService } from './integrations'
 import { runJobs } from './flows'
 import type { Env } from './storage'
 import { webhook, bindNext } from './meta'
@@ -18,7 +19,7 @@ const app = new Hono<App>()
 type Ctx = Context<App>
 const hook = (c: Ctx) => new URL(c.req.url).origin + '/webhook'
 const cookie = 'odm_session'
-const sessionKey = (c: Ctx) => 'opendm:session:' + c.env.ADMIN_PASSWORD
+const sessionKey = (c: Ctx) => 'dropdm:session:' + c.env.ADMIN_PASSWORD
 async function loggedIn(c: Ctx) {
   const expiry = await getSignedCookie(c, sessionKey(c), cookie)
   return !!expiry && Number(expiry) > Date.now()
@@ -105,10 +106,12 @@ app.post('/api/logout', (c) => {
 app.get('/api/state', async (c) => {
   const db = c.env.DB
   const account = await readAccount(c.env)
+  const verified = await get(db, 'verified')
   return c.json({
     account: account?.account,
     verify: await get(db, 'verify_token'),
     webhook: hook(c),
+    previousWebhook: !!account && !!verified && verified !== hook(c),
     tested: account && (await get(db, 'tested')),
     hasKey: !!(await get(db, 'mcp_hash')),
   })
@@ -139,6 +142,18 @@ app.get('/api/media', async (c) => {
     return c.json({ posts: await media(auth) })
   } catch (e) {
     return c.json({ error: describe(e) }, 502)
+  }
+})
+app.get('/api/services', async (c) => c.json(masked(await readConfig(c.env))))
+app.put('/api/services', async (c) => c.json(await configure(c.env, await input(c))))
+app.post('/api/services/test', async (c) => {
+  const { kind } = await input(c)
+  try {
+    await testService(c.env, kind)
+    return c.json({ ok: true })
+  } catch (e) {
+    if (e instanceof Invalid) throw e
+    return c.json({ error: 'delivery' }, 502)
   }
 })
 app.post('/api/integrations', async (c) => {
@@ -174,7 +189,35 @@ app.get('/api/contacts', async (c) => {
 })
 app.get('/api/contacts/:user', async (c) => c.json(await thread(c.env.DB, c.req.param('user'))))
 app.patch('/api/contacts/:user', async (c) => {
-  await editContact(c.env.DB, c.req.param('user'), await input(c))
+  const user = c.req.param('user')
+  const before = await c.env.DB.prepare('SELECT username,tags FROM contacts WHERE user_id=?')
+    .bind(user)
+    .first<{ username: string; tags: string }>()
+  const data = await input(c)
+  await editContact(c.env.DB, user, data)
+  if (
+    before &&
+    typeof data.tags === 'string' &&
+    !(await c.env.DB.prepare('SELECT 1 FROM opt_outs WHERE user_id=?').bind(user).first())
+  ) {
+    const previous = before.tags.split(',').map((t) => t.trim())
+    const services = dispatcher(c.env, c.executionCtx)
+    for (const tag of new Set(
+      data.tags
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ))
+      if (!previous.includes(tag))
+        services.emit('tag.added', {
+          user_id: user,
+          username: before.username,
+          automation_id: null,
+          automation_name: 'DropDM',
+          message: tag,
+          tag,
+        })
+  }
   return c.json({ ok: true })
 })
 app.post('/api/contacts/:user', async (c) => {
@@ -258,6 +301,7 @@ app.all('/mcp', mcp)
 export default {
   fetch: app.fetch,
   async scheduled(_event: ScheduledController, env: Env) {
+    if (!env.ADMIN_PASSWORD) return
     await init(env.DB)
     const url = await get(env.DB, 'verified')
     if (!url) return

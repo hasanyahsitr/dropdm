@@ -6,6 +6,7 @@ import {
   start,
   calls,
   publicCalls,
+  external,
   exported,
   following,
   password,
@@ -16,7 +17,7 @@ import {
 
 const mf = start()
 after(() => mf.dispose())
-const base = 'https://opendm.test'
+const base = 'https://dropdm.test'
 let cookie = '',
   key = '',
   db
@@ -68,7 +69,7 @@ test('Fresh D1, panel, login and origin protection', async () => {
   assert.equal((await request('/api/state')).status, 401)
   assert.equal((await request('/api/dashboard')).status, 401)
   assert.equal(await event(comment('0')), 503)
-  assert.match(await (await request('/setup')).text(), /OpenDM/)
+  assert.match(await (await request('/setup')).text(), /DropDM/)
   assert.match(await (await request('/app.js')).text(), /function panel/)
   assert.equal(
     (await request('/api/login', 'POST', { password }, { Origin: 'https://other.test' })).status,
@@ -151,7 +152,7 @@ test('Quick Reply belongs to the recipient, sends once and honors opt-outs', asy
   assert.equal(calls.length, 3)
 })
 
-test('MCP negotiation, five tools, single DM, pause, delete, revoke and logout', async () => {
+test('MCP negotiation, six tools, single DM, pause, delete, revoke and logout', async () => {
   assert.equal((await rpc('initialize')).status, 401)
   key = (await api('key', 'POST', {})).key
   const init = await (await rpc('initialize', { protocolVersion: '2025-06-18' })).json()
@@ -167,12 +168,24 @@ test('MCP negotiation, five tools, single DM, pause, delete, revoke and logout',
     ).status,
     202,
   )
-  assert.equal((await (await rpc('tools/list')).json()).result.tools.length, 5)
+  assert.equal((await (await rpc('tools/list')).json()).result.tools.length, 6)
   assert.equal((await tool('list_automations'))[0].name, 'Yeni')
   assert.deepEqual(await tool('get_stats'), { total: 2, today: 2, active: 1 })
   assert.equal((await tool('list_recent_logs')).length, 3)
   const r = await tool('create_automation', { name: 'MCP', opening: 'Hi', keywords: 'hello' })
   await tool('toggle_automation', { id: r.id, active: false })
+  const updated = await tool('update_automation', {
+    id: r.id,
+    name: 'New name',
+    options: { fail_open: false, tag: 'hot' },
+  })
+  assert.equal(updated.active, 0)
+  assert.equal(updated.name, 'New name')
+  assert.equal(updated.options.fail_open, false)
+  assert.equal(
+    (await tool('update_automation', { id: r.id, options: { track: true } })).options.tag,
+    'hot',
+  )
   await event(comment('10', '33', 'Hello'))
   await sleep(100)
   assert.equal(calls.length, 3)
@@ -484,7 +497,7 @@ test('Post picker, next post binding, exclusions, random public response and tra
 
 test('Follow check allows just one invitation and retry, handles unknown profile and preserves branch', async () => {
   const r = await create(
-    { trigger: 'comment', gate: 'Follow us', choice: 'Other', answer: 'Other link' },
+    { trigger: 'comment', gate: 'Follow us', fail_open: false, choice: 'Other', answer: 'Other link' },
     twoStep,
   )
   following.set('730', false)
@@ -637,4 +650,143 @@ test('Old messages, paused rules and expired scheduled sends stay blocked', asyn
       .first('n'),
     2,
   )
+})
+
+test('Services encrypt secrets, refuse unsafe destinations and send signed tests', async () => {
+  const sig = randomUUID(),
+    token = '123:' + randomUUID()
+  const old = await api('services')
+  assert.ok(!old.hook.enabled && !old.telegram.enabled && !old.ai.enabled)
+  for (const url of [
+    'http://example.org',
+    'https://127.0.0.1/',
+    'https://name@webhook.example/',
+    'https://localhost/',
+  ])
+    await api('services', 'PUT', { ...old.hook, kind: 'hook', url, enabled: true }, 400)
+  const h = {
+    ...old.hook,
+    kind: 'hook',
+    enabled: true,
+    url: 'https://hook.example/' + randomUUID(),
+    secret: sig,
+  }
+  const saved = await api('services', 'PUT', h)
+  assert.ok(saved.hook.hasUrl && saved.hook.hasSecret && !saved.hook.url && !saved.hook.secret)
+  await api('services', 'PUT', { ...saved.hook, kind: 'hook' })
+  const updated = await api('services', 'PUT', {
+    kind: 'telegram',
+    token,
+    chat: '-123',
+    enabled: true,
+    emails: true,
+    filters: 'FİYAT, SICAK',
+  })
+  const stored = await db.prepare("SELECT value FROM settings WHERE key='integrations'").first('value')
+  for (const secretValue of [sig, token, h.url]) {
+    assert.ok(!stored.includes(secretValue))
+    assert.ok(!JSON.stringify(updated).includes(secretValue))
+  }
+  for (const kind of ['hook', 'telegram']) await api('services/test', 'POST', { kind })
+  assert.equal(external.hooks.length, 1)
+  const hook = external.hooks[0]
+  assert.equal(hook.signature, 'sha256=' + createHmac('sha256', sig).update(hook.raw).digest('hex'))
+  assert.equal(JSON.parse(hook.raw).event, 'test')
+  assert.equal(external.telegram[0].chat_id, '-123')
+})
+test('Hook events are claimed once, tag and email filters notify, missing follower passes by default', async () => {
+  const rule = await create(
+    { trigger: 'comment', gate: 'Follow', tag: 'sıcak', email: 'Newsletter' },
+    { ...twoStep, keywords: 'fiyat' },
+  )
+  const entry = comment('1111', '1111', 'FİYAT')
+  assert.equal(await emit(entry), 'sent')
+  assert.equal(await emit(entry), 'duplicate')
+  const button = calls.at(-1).message.quick_replies[0].payload
+  assert.equal(await emit(dm('1111', 'Click', button)), 'email')
+  assert.equal(await emit(dm('1111', 'Click', button)), 'no_reply')
+  assert.equal(await emit(dm('1111', 'mock@example.org')), 'sent')
+  await until(() => external.hooks.length >= 5 && external.telegram.length >= 4)
+  const events = external.hooks.slice(1).map((x) => JSON.parse(x.raw))
+  assert.deepEqual(events.map((e) => e.event).sort(), [
+    'automation.triggered',
+    'button.clicked',
+    'email.collected',
+    'tag.added',
+  ])
+  assert.equal(events.find((e) => e.event === 'email.collected').email, 'mock@example.org')
+  assert.ok(external.telegram.some((e) => e.text.includes('@ipek') && e.text.includes('FİYAT')))
+  assert.equal(external.telegram.length, 4)
+  await api('automations/' + rule.id, 'DELETE')
+  const { hook, telegram } = await api('services')
+  await api('services', 'PUT', { ...hook, kind: 'hook', events: ['email.collected'] })
+  await api('services', 'PUT', { ...telegram, kind: 'telegram', emails: false, filters: 'kurulum' })
+  const other = await create({ trigger: 'dm' })
+  await emit(dm('1122', 'gönder'))
+  await emit(dm('1123', 'KURULUM'))
+  await until(() => external.telegram.length === 5)
+  assert.equal(external.hooks.length, 5)
+  await api('automations/' + other.id, 'DELETE')
+})
+test('BYOK fallback respects rules, provider isolation, STOP, time, duplicates, failures and rate limits', async () => {
+  const incoming = (user, text, mid = randomUUID()) => inbound(user, { message: { text, mid } })
+  const k = randomUUID()
+  const config = {
+    kind: 'ai',
+    enabled: true,
+    provider: 'gemini',
+    model: 'gemini-test',
+    key: k,
+    knowledge: 'example public FAQ',
+  }
+  await emit(incoming('1200', 'hello'))
+  assert.equal(external.ai.length, 0)
+  const saved = await api('services', 'PUT', config)
+  assert.ok(saved.ai.hasKey && !saved.ai.key)
+  await api('services', 'PUT', { ...saved.ai, kind: 'ai', provider: 'openai' }, 400)
+  const r = await create({ trigger: 'dm' })
+  assert.equal(await emit(incoming('1201', 'gönder')), 'sent')
+  assert.equal(await emit(incoming('1202', 'STOP')), 'stop')
+  assert.equal(await emit(incoming('1202', 'hello')), 'opt_out')
+  assert.equal(
+    await emit(inbound('1203', { timestamp: Date.now() - 86410000, message: { text: 'hello' } })),
+    'expired',
+  )
+  assert.equal(external.ai.length, 0)
+  const item = incoming('1204', 'hi')
+  assert.equal(await emit(item), 'sent')
+  assert.equal(calls.at(-1).message.text, 'Gemini answer')
+  assert.equal(await emit(item), 'duplicate')
+  assert.equal(await emit(incoming('1204', 'hi twice')), 'ignored')
+  assert.equal(external.ai.length, 1)
+  assert.ok(external.ai[0].body.system_instruction.parts[0].text.includes(config.knowledge))
+  assert.equal(external.ai[0].key, k)
+  await api('services', 'PUT', { ...config, provider: 'openai', model: 'gpt-test', key: randomUUID() })
+  assert.equal(await emit(incoming('1205', 'question')), 'sent')
+  assert.equal(calls.at(-1).message.text, 'OpenAI answer')
+  assert.equal(external.ai[1].body.messages[1].content, 'question')
+  const def = await create({ trigger: 'default' }, { opening: 'Default' })
+  external.fail = true
+  assert.equal(await emit(incoming('1206', 'some unknown')), 'sent')
+  assert.equal(calls.at(-1).message.text, 'Default')
+  external.fail = false
+  for (const id of [r.id, def.id]) await api('automations/' + id, 'DELETE')
+})
+
+test('A Worker address change keeps previous verification, account, history and settings', async () => {
+  const snapshot = async () =>
+    (
+      await db
+        .prepare(
+          "SELECT key,value FROM settings WHERE key IN ('tested','salt','account','integrations','verify_token') ORDER BY key",
+        )
+        .all()
+    ).results
+  const baseline = await snapshot()
+  const logs = (await api('dashboard')).stats.total
+  await db.prepare("UPDATE settings SET value='https://old.example/webhook' WHERE key='verified'").run()
+  assert.equal((await api('state')).previousWebhook, true)
+  assert.equal((await api('test', 'POST', {})).verified, false)
+  assert.deepEqual(await snapshot(), baseline)
+  assert.equal((await api('dashboard')).stats.total, logs)
 })

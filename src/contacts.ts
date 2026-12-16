@@ -15,16 +15,27 @@ export async function blocked(db: D1Database, user: string) {
 }
 
 export async function touch(db: D1Database, user: string, name = '', instant = 0, tag = '') {
-  await db
+  const update = db
     .prepare(
       `INSERT INTO contacts(user_id,username,last_in,tags) VALUES(?,?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET updated=unixepoch(),last_in=max(last_in,excluded.last_in),
     username=coalesce(nullif(excluded.username,''),username),
-    tags=CASE WHEN excluded.tags='' OR instr(','||tags||',',','||excluded.tags||',') THEN tags
-      ELSE substr(trim(tags||','||excluded.tags,','),1,500) END`,
+    tags=contacts.tags`,
     )
-    .bind(user, name, instant, tag)
-    .run()
+    .bind(user, name, instant, '')
+  if (!tag) {
+    await update.run()
+    return false
+  }
+  const [, change] = await db.batch([
+    update,
+    db
+      .prepare(
+        `UPDATE contacts SET tags=trim(tags||','||?,',') WHERE user_id=? AND instr(','||tags||',',','||?||',')=0 AND length(trim(tags||','||?,','))<=500`,
+      )
+      .bind(tag, user, tag, tag),
+  ])
+  return !!change.meta.changes
 }
 export async function remember(
   db: D1Database,

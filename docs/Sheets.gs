@@ -10,7 +10,7 @@ function doPost(e) {
   lock.waitLock(10000)
   try {
     const book = SpreadsheetApp.openById(settings.getProperty('SHEET_ID'))
-    const sheet = book.getSheetByName('OpenDM') || book.insertSheet('OpenDM')
+    const sheet = book.getSheetByName('DropDM') || book.getSheetByName('OpenDM') || book.insertSheet('DropDM')
     if (!sheet.getLastRow()) sheet.appendRow(['ID','Username','Tags','Fields','Email','Consent UTC'])
     const count = sheet.getLastRow() - 1
     const rows = count ? sheet.getRange(2,1,count,6).getDisplayValues() : []

@@ -1,7 +1,7 @@
 import type { Context } from 'hono'
 import type { App } from './storage'
 import { validToken } from './oauth'
-import { Invalid, list, logs, save, stats, toggle, triggers } from './automations'
+import { Invalid, numeric, list, logs, save, stats, toggle, triggers } from './automations'
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26']
 const string = { type: 'string' }
@@ -12,6 +12,35 @@ const object = (properties: Record<string, unknown> = {}, required: string[] = [
   required,
   additionalProperties: false,
 })
+const fields = {
+  name: string,
+  keywords: string,
+  opening: string,
+  media_id: string,
+  button: string,
+  followup: string,
+  active: flag,
+  options: object({
+    trigger: { type: 'string', enum: triggers },
+    exclude: string,
+    any: flag,
+    next: flag,
+    replies: string,
+    gate: string,
+    fail_open: flag,
+    retry: string,
+    choice: string,
+    answer: string,
+    alternate: string,
+    tag: string,
+    email: string,
+    track: flag,
+    delay: { type: 'integer' },
+    reminder: string,
+    minutes: { type: 'integer' },
+    lang: { type: 'string', enum: ['tr', 'en'] },
+  }),
+}
 const tools = [
   {
     name: 'list_automations',
@@ -22,37 +51,13 @@ const tools = [
     name: 'create_automation',
     description:
       'Create a rule. Comma-separated keywords. Omit media_id for all posts. Use {username} in text. Provide button and followup together.',
-    inputSchema: object(
-      {
-        name: string,
-        keywords: string,
-        opening: string,
-        media_id: string,
-        button: string,
-        followup: string,
-        active: flag,
-        options: object({
-          trigger: { type: 'string', enum: triggers },
-          exclude: string,
-          any: flag,
-          next: flag,
-          replies: string,
-          gate: string,
-          retry: string,
-          choice: string,
-          answer: string,
-          alternate: string,
-          tag: string,
-          email: string,
-          track: flag,
-          delay: { type: 'integer' },
-          reminder: string,
-          minutes: { type: 'integer' },
-          lang: { type: 'string', enum: ['tr', 'en'] },
-        }),
-      },
-      ['name', 'keywords', 'opening'],
-    ),
+    inputSchema: object(fields, ['name', 'keywords', 'opening']),
+  },
+  {
+    name: 'update_automation',
+    description:
+      'Update an existing rule by ID. Pass only changed fields. Options are merged. Clear button and followup together using empty strings.',
+    inputSchema: object({ id: { type: 'integer', minimum: 1 }, ...fields }, ['id']),
   },
   {
     name: 'toggle_automation',
@@ -76,6 +81,25 @@ async function call(db: D1Database, name: string, args: Record<string, unknown>)
       return list(db)
     case 'create_automation':
       return save(db, args)
+    case 'update_automation': {
+      const id = numeric(args.id)
+      const rule = (await list(db)).find((r) => r.id === id)
+      const patch = args.options ?? {}
+      if (
+        !rule ||
+        Object.keys(args).length < 2 ||
+        args.options === null ||
+        typeof patch !== 'object' ||
+        Array.isArray(patch) ||
+        Object.keys(patch).some((k) => !Object.hasOwn(fields.options.properties, k))
+      )
+        throw new Invalid()
+      return save(
+        db,
+        { ...rule, active: !!rule.active, ...args, options: { ...rule.options, ...patch } },
+        id,
+      )
+    }
     case 'toggle_automation':
       return toggle(db, args.id, args.active)
     case 'get_stats':
@@ -133,7 +157,7 @@ export async function mcp(c: Context<App>) {
           ? params.protocolVersion
           : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'opendm', version: '0.2.0' },
+        serverInfo: { name: 'dropdm', version: '0.3.0' },
       })
     case 'ping':
       return result({})

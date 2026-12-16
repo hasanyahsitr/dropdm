@@ -57,28 +57,33 @@ export const set = (db: D1Database, key: string, value: string) =>
   db.prepare('INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)').bind(key, value).run()
 
 // ADMIN_PASSWORD should be a high-entropy password manager secret.
-async function accountKey(env: Env) {
+async function accountKey(env: Env, context: string) {
   const salt = await get(env.DB, 'salt')
   if (!salt) throw new Error('Missing salt')
   const base = await crypto.subtle.importKey('raw', bytes.encode(env.ADMIN_PASSWORD), 'HKDF', false, [
     'deriveKey',
   ])
   return crypto.subtle.deriveKey(
-    { name: 'HKDF', hash: 'SHA-256', salt: bytes.encode(salt), info: bytes.encode('opendm:account:v1') },
+    { name: 'HKDF', hash: 'SHA-256', salt: bytes.encode(salt), info: bytes.encode(context) },
     base,
     { name: 'AES-GCM', length: 256 },
     false,
     ['encrypt', 'decrypt'],
   )
 }
-export async function saveAccount(env: Env, account: Account) {
+// This HKDF context must stay stable for existing encrypted accounts.
+const legacy = 'opendm:account:v1'
+export async function seal(env: Env, context: string, account: unknown) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const sealed = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
-    await accountKey(env),
+    await accountKey(env, context),
     bytes.encode(JSON.stringify(account)),
   )
-  const value = btoa(String.fromCharCode(...iv, ...new Uint8Array(sealed)))
+  return btoa(String.fromCharCode(...iv, ...new Uint8Array(sealed)))
+}
+export async function saveAccount(env: Env, account: Account) {
+  const value = await seal(env, legacy, account)
   await env.DB.batch([
     env.DB.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES ('account',?)").bind(value),
     env.DB.prepare("DELETE FROM settings WHERE key='tested'"),
@@ -87,15 +92,18 @@ export async function saveAccount(env: Env, account: Account) {
 export async function readAccount(env: Env): Promise<Account | null> {
   const value = await get(env.DB, 'account')
   if (!value) return null
-  const data = Uint8Array.from(atob(value), (ch) => ch.charCodeAt(0))
   try {
-    const json = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: data.slice(0, 12) },
-      await accountKey(env),
-      data.slice(12),
-    )
-    return JSON.parse(new TextDecoder().decode(json))
+    return await unseal<Account>(env, legacy, value)
   } catch {
     return null
   }
+}
+export async function unseal<T>(env: Env, context: string, value: string): Promise<T> {
+  const data = Uint8Array.from(atob(value), (ch) => ch.charCodeAt(0))
+  const json = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: data.slice(0, 12) },
+    await accountKey(env, context),
+    data.slice(12),
+  )
+  return JSON.parse(new TextDecoder().decode(json))
 }

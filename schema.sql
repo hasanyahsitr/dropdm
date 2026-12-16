@@ -96,3 +96,6 @@ CREATE TABLE IF NOT EXISTS login_limits (
   attempts INTEGER NOT NULL,
   expires INTEGER NOT NULL
 );
+
+-- Reserve at most one AI request per contact per minute, including failures.
+CREATE TABLE IF NOT EXISTS ai_limits (user_id TEXT PRIMARY KEY, last_request INTEGER NOT NULL);

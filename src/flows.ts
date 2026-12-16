@@ -4,7 +4,8 @@ import { blocked, now, remember, touch } from './contacts'
 import { describe, graph, transmit } from './graph'
 import type { Detail } from './webhook-log'
 
-export type Session = { db: D1Database; auth: Account; origin: string }
+import type { Dispatcher } from './integrations'
+export type Session = { services?: Dispatcher; db: D1Database; auth: Account; origin: string }
 type Log = {
   id: number
   user_id: string
@@ -96,6 +97,7 @@ export async function startFlow(
   source: string,
   comment: boolean,
   trace: Detail,
+  incoming: string,
 ) {
   const { db, auth } = ctx,
     o = rule.options
@@ -119,6 +121,14 @@ export async function startFlow(
     )
     .first<Log>()
   if (!row) return 'duplicate'
+  const event = {
+    user_id: user,
+    username,
+    automation_id: rule.id,
+    automation_name: rule.name,
+    message: incoming.slice(0, 500),
+  }
+  ctx.services?.emit('automation.triggered', event)
   const b = !!o.alternate && crypto.getRandomValues(new Uint8Array(1))[0] < 128
   await db
     .prepare('INSERT INTO journeys(opening,account,config,variant) VALUES(?,?,?,?)')
@@ -134,7 +144,8 @@ export async function startFlow(
   if (o.choice) buttons.push({ title: o.choice, payload: row.payload + '_b' })
   const result = await deliver(ctx, row, text, buttons, trace, comment)
   if (result !== 'sent') return result
-  await touch(db, user, username, 0, o.tag)
+  const added = await touch(db, user, username, 0, o.tag)
+  if (added) ctx.services?.emit('tag.added', { ...event, tag: o.tag })
   if (comment && o.replies && (await allowed(db, row))) {
     const replies = o.replies
       .split(/\r?\n/)
@@ -193,10 +204,11 @@ async function advance(ctx: Session, l: Flow, trace: Detail) {
         .is_user_follow_business
     } catch {}
     const state = typeof follows !== 'boolean' ? 'unknown' : follows ? 'following' : 'not_following'
+    const passes = state === 'following' || (state === 'unknown' && o.fail_open !== false)
     const invite = state === 'not_following' && l.stage === 'open'
     await db
       .prepare('UPDATE journeys SET gate_status=?,stage=? WHERE opening=?')
-      .bind(state, invite ? 'retry' : state === 'following' ? 'working' : state, l.id)
+      .bind(state, invite ? 'retry' : passes ? 'working' : state, l.id)
       .run()
     if (invite && (await allowed(db, l))) {
       await transmit(
@@ -209,7 +221,7 @@ async function advance(ctx: Session, l: Flow, trace: Detail) {
       await remember(db, l.user_id, 'auto', o.gate)
       return 'invited'
     }
-    if (state !== 'following') return state
+    if (!passes) return state
   }
   if (o.email && l.stage !== 'email') {
     const prompt =
@@ -290,11 +302,21 @@ export async function continueFlow(
   if (!claimed) return 'no_reply'
   if (expected === 'open') l.branch = branch
   try {
-    if (!payload && !skip)
+    const data = {
+      user_id: user,
+      username: l.username,
+      automation_id: l.automation_id,
+      automation_name: l.automation_name,
+      message: text.slice(0, 500),
+    }
+    if (payload) ctx.services?.emit('button.clicked', data)
+    if (!payload && !skip) {
       await db
         .prepare('UPDATE contacts SET email=?,consent_at=unixepoch() WHERE user_id=?')
         .bind(text, user)
         .run()
+      ctx.services?.emit('email.collected', { ...data, email: text })
+    }
     return await advance(ctx, l, trace)
   } catch (e) {
     await errorNote(db, l.id, e)

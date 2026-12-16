@@ -2315,3 +2315,61 @@ summary {
     max-height: 96dvh;
   }
 }
+
+.services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.services > .hint,
+.aiCard {
+  grid-column: 1/-1;
+}
+.services .panel {
+  min-width: 0;
+  padding: 24px;
+}
+.services .inline,
+.services .row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.eventGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+}
+.services .row label {
+  margin: 0;
+}
+.services .hint {
+  overflow-wrap: anywhere;
+}
+.services input:not([type='checkbox']),
+.services select,
+.services textarea {
+  width: 100%;
+}
+@media (max-width: 1120px) {
+  .services {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .services .panel {
+    padding: 18px;
+  }
+}
+
+.templates {
+  padding: 20px;
+  margin-bottom: 18px;
+}
+.templates .clients button {
+  color: var(--accent);
+  background: var(--tint);
+}
+.services .inline button:not(.primary) {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}

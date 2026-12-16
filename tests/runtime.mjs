@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readdirSync } from 'node:fs'
 
 export const password = randomUUID()
+export const external = { hooks: [], telegram: [], ai: [], fail: false }
 export const calls = []
 export const publicCalls = []
 export const following = new Map()
@@ -24,6 +25,29 @@ export function start() {
       d1Databases: ['DB'],
       outboundService: async (req) => {
         const url = new URL(req.url)
+        if (url.hostname === 'hook.example') {
+          external.hooks.push({
+            raw: await req.text(),
+            signature: req.headers.get('X-DropDM-Signature'),
+          })
+          return Response.json({ ok: true })
+        }
+        if (url.hostname === 'api.telegram.org' && url.pathname.endsWith('/sendMessage')) {
+          external.telegram.push(await req.json())
+          return Response.json({ ok: true })
+        }
+        if (['api.openai.com', 'generativelanguage.googleapis.com'].includes(url.hostname)) {
+          external.ai.push({
+            body: await req.json(),
+            key: req.headers.get('x-goog-api-key') || req.headers.get('authorization'),
+          })
+          if (external.fail) return new Response(null, { status: 429 })
+          return Response.json(
+            url.hostname === 'api.openai.com'
+              ? { choices: [{ message: { content: 'OpenAI answer' } }] }
+              : { candidates: [{ content: { parts: [{ text: 'Gemini answer' }] } }] },
+          )
+        }
         if (url.hostname === 'script.google.com') {
           exported.push(await req.json())
           return new Response('OK')

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>OpenDM · Instagram</title>
+    <title>DropDM · Instagram</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='13' fill='%23315bff'/%3E%3Cpath fill='white' d='M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z'/%3E%3C/svg%3E"
@@ -111,7 +111,7 @@
           <rect width="40" height="40" rx="13" fill="#315bff" />
           <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
           <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
-        ><span>Open<b>DM</b></span></strong
+        ><span>Drop<b>DM</b></span></strong
       >
       <div class="spinner"></div>
     </div>
@@ -123,7 +123,7 @@
               <rect width="40" height="40" rx="13" fill="#315bff" />
               <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
               <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
-            ><span>Open<b>DM</b></span></strong
+            ><span>Drop<b>DM</b></span></strong
           >
           <div class="hero-copy">
             <h1>
@@ -175,7 +175,7 @@
             </div>
           </div>
           <div class="signature">
-            OpenDM <span></span> <span x-text="t('Açık kaynak','Open source')"></span>
+            DropDM <span></span> <span x-text="t('Açık kaynak','Open source')"></span>
           </div>
         </div>
         <div class="auth-side">
@@ -185,7 +185,7 @@
                 <rect width="40" height="40" rx="13" fill="#315bff" />
                 <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
                 <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
-              ><span>Open<b>DM</b></span></strong
+              ><span>Drop<b>DM</b></span></strong
             >
             <div class="tools">
               <button
@@ -207,7 +207,7 @@
               <svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg>
             </div>
             <div>
-              <h1 x-text="t('Panele giriş','Sign in to OpenDM')"></h1>
+              <h1 x-text="t('Panele giriş','Sign in to DropDM')"></h1>
               <p
                 x-text="t('Cloudflare’da belirlediğin yönetici parolasını gir.','Enter the admin password you set in Cloudflare.')"
               ></p>
@@ -269,7 +269,7 @@
                 <rect width="40" height="40" rx="13" fill="#315bff" />
                 <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
                 <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
-              ><span>Open<b>DM</b></span></strong
+              ><span>Drop<b>DM</b></span></strong
             ><button class="icon mobile" @click="drawer=false" :aria-label="t('Kapat','Close')">
               <svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg>
             </button>
@@ -317,7 +317,7 @@
                 <svg class="ic" aria-hidden="true"><use href="#i-menu"></use></svg>
               </button>
               <div class="breadcrumb">
-                OpenDM <svg class="ic" aria-hidden="true"><use href="#i-chevron"></use></svg
+                DropDM <svg class="ic" aria-hidden="true"><use href="#i-chevron"></use></svg
                 ><strong x-text="title"></strong>
               </div>
               <div class="mobile">
@@ -326,7 +326,7 @@
                     <rect width="40" height="40" rx="13" fill="#315bff" />
                     <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
                     <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
-                  ><span>Open<b>DM</b></span></strong
+                  ><span>Drop<b>DM</b></span></strong
                 >
               </div>
             </div>
@@ -613,7 +613,7 @@
                 <summary x-text="t('Google Sheets’e aktar','Export to Google Sheets')"></summary>
                 <form class="stack" @submit.prevent="sync()">
                   <a
-                    href="https://github.com/hasanyahsitr/opendm/blob/main/docs/Sheets.md"
+                    href="https://github.com/hasanyahsitr/dropdm/blob/main/docs/Sheets.md"
                     target="_blank"
                     rel="noopener"
                     ><span x-text="t('Google Apps Script kurulumu','Google Apps Script setup')"></span>
@@ -640,6 +640,20 @@
                   </button>
                 </form>
               </details>
+            </section>
+            <section
+              class="panel stack templates"
+              x-show="tab==='rules'||(tab==='home'&&!dashboard.rules.length&&state.tested)"
+            >
+              <h2 x-text="t('Hazır bir akışla başla','Start with a template')"></h2>
+              <p
+                x-text="t('Bir örnek seç, hedef gönderiyi ve yanıtı kontrol edip kaydet. İlk test için başka bir hesaptan TESTDM yorumu yaz.','Choose a sample, review its post and message, then save. For your first test, comment TESTDM from a second account.')"
+              ></p>
+              <div class="clients">
+                <button @click="starter('test')">TESTDM</button
+                ><button @click="starter('price')" x-text="t('Fiyat sorusu','Price inquiry')"></button
+                ><button @click="starter('book')" x-text="t('Randevu','Appointments')"></button>
+              </div>
             </section>
             <section class="panel extensions" x-show="tab==='rules'">
               <details>
@@ -880,7 +894,7 @@
                         <rect width="40" height="40" rx="13" fill="#315bff" />
                         <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
                         <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
-                      ><span>Open<b>DM</b></span></strong
+                      ><span>Drop<b>DM</b></span></strong
                     >
                   </div>
                   <small x-text="t('Adım ','Step ')+step+' / 4'"></small>
@@ -892,17 +906,19 @@
                       x-text="t('Meta for Developers’da Uygulama oluştur seçeneğini aç ve uygulamana bir ad ver.','In Meta for Developers, choose Create app and give your app a name.')"
                     ></li>
                     <li
-                      x-text="t('Instagram içerik ve mesaj yönetimini seç. Instagram API with Instagram Login kurulumunu aç.','Select Instagram content and messaging. Open Instagram API with Instagram Login.')"
+                      x-text="t('Instagram içerik ve mesaj yönetimini seç. Instagram → API setup with Unified login bölümünü aç.','Select Instagram content and messaging. Open Instagram → API setup with Unified login.')"
                     ></li>
                     <li
-                      x-text="t('Business veya Creator hesabını ekle. Gerekirse test davetini kabul et ve erişim anahtarı üret.','Add a Business or Creator account. Accept any tester invitation and generate an access token.')"
+                      x-text="t('Business veya Creator hesabını bağla. İzinleri onayla, erişim anahtarını (EAA…) üret ve Instagram Account ID’yi kaydet.','Connect your Business or Creator account. Grant permissions, generate the access token (EAA…) and copy your Instagram Account ID.')"
                     ></li>
                   </ol>
                   <div class="permissions">
-                    <strong x-text="t('Gerekli izinler','Required permissions')"></strong>
+                    <strong
+                      x-text="t('Unified Login için gerekli izinler','Required for Unified Login')"
+                    ></strong>
                     <div class="tags">
-                      <code>instagram_business_basic</code><code>instagram_business_manage_comments</code
-                      ><code>instagram_business_manage_messages</code>
+                      <code>instagram_basic</code><code>instagram_manage_comments</code
+                      ><code>instagram_manage_messages</code>
                     </div>
                   </div>
                   <div class="row foot">
@@ -963,6 +979,11 @@
                   </div>
                 </form>
                 <div x-show="step===3" class="stack">
+                  <p
+                    class="hint"
+                    x-show="state.previousWebhook"
+                    x-text="t('Önceki Worker adresi doğrulanmış. Yeni adresi kullanmak için aşağıdaki URL ve Verify Token ile Meta’da doğrula. Hesabı tekrar kaydetmen gerekmez.','Your previous Worker URL is verified. To switch, verify the URL below in Meta using the same Verify Token. Keep your existing account settings.')"
+                  ></p>
                   <h2 x-text="t('Webhook’u doğrula','Verify your webhook')"></h2>
                   <p
                     x-text="t('Meta’da Instagram → Webhooks bölümüne bu değerleri gir. Doğrula ve kaydet seçeneğini kullan.','Copy these values into Instagram → Webhooks in Meta. Select Verify and save.')"
@@ -997,7 +1018,12 @@
                   </div>
                   <div class="tags">
                     <span x-text="t('Etkinleştirilecek alanlar','Subscribe to these fields')"></span
-                    ><code>comments</code><code>messages</code>
+                    ><code>comments</code><code>messages</code
+                    ><span
+                      x-text="t('İsteğe bağlı · Otomasyonlar → Meta araçları','Optional · Automations → Meta tools')"
+                    ></span
+                    ><code>live_comments</code><code>messaging_postbacks</code
+                    ><code>messaging_referral</code>
                   </div>
                   <div class="row foot">
                     <button type="button" class="link" @click="step--">
@@ -1054,6 +1080,167 @@
                 </div>
               </div>
             </section>
+            <section class="services" x-show="tab==='services'">
+              <p
+                class="hint"
+                x-text="t('Ayarlar D1’de şifrelenir. Gizli alanları boş bırakırsan kayıtlı değerler korunur. Testler son kaydedilen ayarları kullanır.','Settings are encrypted in D1. Leave secrets blank to keep existing values. Tests use saved settings.')"
+              ></p>
+              <form class="panel stack" @submit.prevent="saveService('hook')">
+                <div class="row">
+                  <h2 x-text="t('Giden webhook','Outgoing webhook')"></h2>
+                  <label class="check"
+                    ><input type="checkbox" x-model="services.hook.enabled" /><span
+                      x-text="t('Etkin','Enabled')"
+                    ></span
+                  ></label>
+                </div>
+                <p>n8n · Make · Zapier</p>
+                <label
+                  >Webhook URL<input
+                    type="password"
+                    autocomplete="new-password"
+                    x-model="services.hook.url"
+                    :placeholder="services.hook.hasUrl?'••••••••':'https://…'"
+                /></label>
+                <label
+                  ><span x-text="t('İmzalama sırrı (isteğe bağlı)','Signing secret (optional)')"></span
+                  ><input
+                    type="password"
+                    autocomplete="new-password"
+                    :disabled="services.hook.clearSecret"
+                    x-model="services.hook.secret"
+                    :placeholder="services.hook.hasSecret?'••••••••':'HMAC-SHA256'"
+                /></label>
+                <label class="check" x-show="services.hook.hasSecret"
+                  ><input type="checkbox" x-model="services.hook.clearSecret" /><span
+                    x-text="t('Kaydederken imzayı kaldır','Remove signature when saving')"
+                  ></span
+                ></label>
+                <div class="eventGrid">
+                  <template x-for="item in serviceEvents"
+                    ><label class="check"
+                      ><input type="checkbox" :value="item[0]" x-model="services.hook.events" /><span
+                        x-text="item[1]"
+                      ></span></label
+                  ></template>
+                </div>
+                <label x-show="services.hook.events?.includes('tag.added')"
+                  ><span
+                    x-text="t('Sıcak etiketler (virgülle ayır)','Hot tags (comma separated)')"
+                  ></span
+                  ><input x-model="services.hook.hot" placeholder="sıcak, hot"
+                /></label>
+                <p
+                  class="hint"
+                  x-text="t('Seçili olaylar kişi bilgisi ve mesaj içerebilir. Yalnızca güvendiğin bir HTTPS adresi kullan.','Selected events may include contact details and messages. Use a trusted HTTPS address.')"
+                ></p>
+                <div class="inline">
+                  <button class="primary" :disabled="busy" x-text="t('Kaydet','Save')"></button
+                  ><button
+                    type="button"
+                    :disabled="busy||!services.hook.hasUrl"
+                    @click="testService('hook')"
+                    x-text="t('Test webhook gönder','Send test webhook')"
+                  ></button>
+                </div>
+              </form>
+              <form class="panel stack" @submit.prevent="saveService('telegram')">
+                <div class="row">
+                  <h2 x-text="t('Telegram bildirimleri','Telegram notifications')"></h2>
+                  <label class="check"
+                    ><input type="checkbox" x-model="services.telegram.enabled" /><span
+                      x-text="t('Etkin','Enabled')"
+                    ></span
+                  ></label>
+                </div>
+                <p
+                  x-text="t('BotFather ile bot oluştur. Sohbeti başlat ve botun mesaj gönderebildiği sohbet kimliğini gir.','Create a bot with BotFather. Start a chat and use a chat ID that the bot can message.')"
+                ></p>
+                <label
+                  >Telegram Bot Token<input
+                    type="password"
+                    autocomplete="new-password"
+                    x-model="services.telegram.token"
+                    :placeholder="services.telegram.hasToken?'••••••••':''"
+                /></label>
+                <label>Chat ID<input x-model="services.telegram.chat" /></label>
+                <label class="check"
+                  ><input type="checkbox" x-model="services.telegram.emails" /><span
+                    x-text="t('Tüm yeni e-posta adreslerini bildir','Notify me of every collected email')"
+                  ></span
+                ></label>
+                <label
+                  ><span
+                    x-text="t('Anahtar kelimeler veya etiketler (virgülle ayır)','Keywords or tags (comma separated)')"
+                  ></span
+                  ><input x-model="services.telegram.filters" placeholder="FİYAT, KURULUM"
+                /></label>
+                <p
+                  class="hint"
+                  x-text="t('Eşleşen mesaj özeti ve kişi bilgisi bu sohbete gider.','Matching message summaries and contact details go to this chat.')"
+                ></p>
+                <div class="inline">
+                  <button class="primary" :disabled="busy" x-text="t('Kaydet','Save')"></button
+                  ><button
+                    type="button"
+                    :disabled="busy||!services.telegram.hasToken"
+                    @click="testService('telegram')"
+                    x-text="t('Test bildirimi gönder','Send test notification')"
+                  ></button>
+                </div>
+              </form>
+              <form class="panel stack aiCard" @submit.prevent="saveService('ai')">
+                <div class="row">
+                  <h2 x-text="t('Yapay zekâ asistanı (BYOK)','AI assistant (BYOK)')"></h2>
+                  <label class="check"
+                    ><input type="checkbox" x-model="services.ai.enabled" /><span
+                      x-text="t('Etkin','Enabled')"
+                    ></span
+                  ></label>
+                </div>
+                <p
+                  x-text="t('Kural eşleşmezse gelen DM ve bilgi tabanın seçtiğin sağlayıcıya gider. API ücreti doğabilir. Kişi başına dakikada bir istek ve 24 saatlik yanıt penceresi uygulanır.','Unmatched DMs and your FAQ go to your provider. API fees may apply. One request per contact per minute within the 24-hour window.')"
+                ></p>
+                <div class="eventGrid">
+                  <label
+                    ><span x-text="t('Sağlayıcı','Provider')"></span
+                    ><select
+                      x-model="services.ai.provider"
+                      @change="services.ai.key='';services.ai.model='';services.ai.hasKey=false"
+                    >
+                      <option value="gemini">Google Gemini</option>
+                      <option value="openai">OpenAI</option>
+                    </select></label
+                  >
+                  <label
+                    >Model<input
+                      x-model="services.ai.model"
+                      :placeholder="services.ai.provider==='gemini'?'gemini-2.5-flash':'gpt-4.1-mini'"
+                  /></label>
+                </div>
+                <label
+                  >API Key<input
+                    type="password"
+                    autocomplete="new-password"
+                    x-model="services.ai.key"
+                    :placeholder="services.ai.hasKey?'••••••••':''"
+                /></label>
+                <label
+                  ><span x-text="t('Kısa bilgi tabanı ve SSS','Short knowledge base and FAQ')"></span
+                  ><textarea
+                    maxlength="4000"
+                    rows="6"
+                    x-model="services.ai.knowledge"
+                    :placeholder="t('Hizmet, fiyat, çalışma saatleri ve üslup. Yalnızca paylaşılabilir bilgi ekle.','Services, prices, opening hours and tone. Include only public information.')"
+                  ></textarea>
+                </label>
+                <p
+                  class="hint"
+                  x-text="t('Hata durumunda etkin varsayılan yanıt kuralı kullanılır.','On failure the active default reply rule is used.')"
+                ></p>
+                <div><button class="primary" :disabled="busy" x-text="t('Kaydet','Save')"></button></div>
+              </form>
+            </section>
             <section x-show="tab==='mcp'" class="mcp">
               <div class="panel stack">
                 <i class="badge"
@@ -1092,13 +1279,21 @@
                     ></button
                   ></template>
                 </div>
+                <p x-show="client==='Gemini CLI'">~/.gemini/settings.json · /mcp list</p>
+                <p x-show="client==='Antigravity'">MCP → Manage MCP Servers → View raw config</p>
                 <p x-show="client==='Cursor'">~/.cursor/mcp.json</p>
                 <p x-show="client==='Claude Desktop'">
                   claude_desktop_config.json · Node.js + mcp-remote
                 </p>
-                <div x-show="client==='ChatGPT'" class="stack">
+                <div class="stack">
+                  <span
+                    class="hint"
+                    x-show="client==='Claude Desktop'"
+                    x-text="t('Web için Connectors → Add → Custom → Web. MCP URL ve Authorization Bearer başlığı kullan.','On web use Connectors → Add → Custom → Web. Use the MCP URL and Authorization Bearer header.')"
+                  ></span>
                   <p
-                    x-text="t('Önce anahtar oluştur. ChatGPT web’de özel MCP eklentisi eklerken bu adresi, OAuth ve dinamik kayıt (DCR) seçeneklerini kullan. OpenDM’de erişimi onayla. JSON eklenti dosyası içindir.','Generate a key first. For a custom ChatGPT web MCP plugin use this URL with OAuth and dynamic registration (DCR). Approve in OpenDM. JSON is for the plugin file.')"
+                    x-show="client==='ChatGPT'"
+                    x-text="t('Önce anahtar oluştur. ChatGPT web’de özel MCP eklentisi eklerken bu adresi, OAuth ve dinamik kayıt (DCR) seçeneklerini kullan. DropDM’de erişimi onayla. JSON eklenti dosyası içindir.','Generate a key first. For a custom ChatGPT web MCP plugin use this URL with OAuth and dynamic registration (DCR). Approve in DropDM. JSON is for the plugin file.')"
                   ></p>
                   <div>
                     <span class="label">MCP URL</span>
@@ -1120,7 +1315,7 @@
                     x-text="t('OpenAI API kullanımı ücretli olabilir.','OpenAI API charges may apply.')"
                   ></span>
                 </div>
-                <pre x-text="config"></pre>
+                <pre x-text="key?config.replaceAll(key,'••••••••'):config"></pre>
                 <button @click="copy(config)">
                   <svg class="ic" aria-hidden="true"><use href="#i-copy"></use></svg
                   ><span
@@ -1423,6 +1618,11 @@
                           :placeholder="t('Boşsa kapalı. Örn. Takip edip tekrar kontrol et.','Leave blank to disable. Follow us and try again.')"
                         ></textarea>
                       </label>
+                      <label class="check" x-show="opts.gate"
+                        ><input type="checkbox" x-model="form.options.fail_open" /><span
+                          x-text="t('Meta takip durumunu bildirmezse akışa devam et','Continue when Meta cannot confirm follow status')"
+                        ></span
+                      ></label>
                       <label x-show="opts.gate"
                         ><span x-text="t('Tekrar kontrol düğmesi','Recheck button')"></span
                         ><input
@@ -1547,7 +1747,7 @@
                     <svg class="ic"><use href="#i-back" /></svg>
                     <div class="ig-avatar" x-text="(state.tested||'O')[0].toUpperCase()"></div>
                     <div class="ig-name">
-                      <b x-text="state.tested||'OpenDM'"></b
+                      <b x-text="state.tested||'DropDM'"></b
                       ><small x-text="t('İşletme sohbeti','Business chat')"></small>
                     </div>
                     <svg class="ic" viewBox="0 0 24 24">
@@ -1561,7 +1761,7 @@
                   <div class="ig-stream" x-ref="stream">
                     <div class="ig-profile">
                       <div class="ig-avatar" x-text="(state.tested||'O')[0].toUpperCase()"></div>
-                      <b x-text="state.tested||'OpenDM'"></b><small>Instagram</small>
+                      <b x-text="state.tested||'DropDM'"></b><small>Instagram</small>
                     </div>
                     <time x-text="t('Bugün 09:41','Today 9:41 AM')"></time>
                     <div class="ig-context" x-show="opts.trigger==='comment'">

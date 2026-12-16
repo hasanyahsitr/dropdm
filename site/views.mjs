@@ -1,0 +1,286 @@
+import { readFileSync } from 'node:fs'
+import { guides, useCases } from './more.mjs'
+import { icon as i, mark, landscape, avatar } from './icons.mjs'
+export const repo = 'https://github.com/hasanyahsitr/dropdm'
+const sponsors = 'https://github.com/sponsors/hasanyahsitr'
+const deploy = 'https://deploy.workers.cloudflare.com/?url=' + repo
+export const langs = (lang) => (tr, en) => (lang === 'tr' ? tr : en)
+const url = (lang, privacy) => (lang === 'tr' ? '/' : '/en/') + (privacy ? 'privacy/' : '')
+const ext = (href, label, cls = '') =>
+  `<a class="${cls}" href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`
+
+export function page(lang, privacy, body) {
+  const t = langs(lang),
+    home = url(lang, false)
+  const title = privacy
+    ? t('Gizlilik | DropDM', 'Privacy | DropDM')
+    : t('DropDM — Açık kaynak Instagram DM otomasyonu', 'DropDM — Open-source Instagram DM automation')
+  const desc = t(
+    'Instagram yorumlarına otomatik mesaj gönder. DropDM’i kendi Cloudflare hesabında kur, tarayıcıda ücretsiz dene.',
+    'Turn Instagram comments into direct messages. Preview DropDM in your browser and deploy to your Cloudflare account.',
+  )
+  return `<!doctype html>
+<html lang="${lang}"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title><meta name="description" content="${desc}">
+<meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:type" content="website">
+<link rel="icon" href="/mark.svg"><link rel="alternate" hreflang="tr" href="${url('tr', privacy)}"><link rel="alternate" hreflang="en" href="${url('en', privacy)}">
+<link rel="stylesheet" href="/theme.css"><script src="/ui.js" defer></script></head>
+<body><header><div class="wrap top"><a class="brand" href="${home}">${mark}</a>
+<nav id="nav" aria-label="${t('Ana menü', 'Main menu')}">
+${[
+  ['examples', t('Örnekler', 'Use cases')],
+  ['demo', t('Canlı demo', 'Live demo')],
+  ['setup', t('Kurulum', 'Setup')],
+  ['mcp', 'MCP'],
+  ['compare', t('Karşılaştırma', 'Compare')],
+]
+  .map(([k, v]) => `<a href="${home}#${k}">${v}</a>`)
+  .join('')}</nav>
+<div class="tools"><a id="lang" href="${url(t('en', 'tr'), privacy)}" hreflang="${t('en', 'tr')}" aria-label="${t('English', 'Türkçe')}">${i('globe')}${t('EN', 'TR')}</a>
+${ext(repo, i('github') + 'GitHub' + i('up'), 'gh')}
+<button type="button" id="menu" aria-haspopup="true" aria-expanded="false" aria-controls="nav" aria-label="${t('Menü', 'Menu')}">${i('menu')}</button></div>
+</div></header>
+<main>${body}</main>
+<footer><div class="wrap"><div class="row"><a class="brand" href="${home}">${mark}</a><div class="footlinks"><a href="${url(lang, true)}">${t('Gizlilik', 'Privacy')}</a>${ext(repo + '/blob/main/LICENSE', t('MIT lisansı', 'MIT license'))}${ext(repo + '/issues', t('Destek', 'Support'))}${ext(sponsors, i('heart') + ' GitHub Sponsors', 'support')}</div></div>
+<div class="fine"><small>${ext('https://aeonavis.com', 'Aeonavis')} · ${t('Hasan Yahşi tarafından açık kaynak olarak geliştirildi.', 'Open source by Hasan Yahşi.')}</small><small>DropDM · v0.3.0</small></div></div></footer></body></html>`
+}
+
+export function landing(lang) {
+  const t = langs(lang)
+  const word = t('rehber', 'guide')
+  const trip = t('İtalya rehberi', 'Italy guide')
+  return `<div class="intro"><div class="wrap hero">
+<div class="pitch">
+<div class="eyebrow"><span></span>${t('Açık kaynak Instagram otomasyonu', 'Open-source Instagram automation')}</div>
+<h1>${t('Yorumdan DM’e,', 'Comment to DM,')}<br><em>${t('tam otomatik.', 'on autopilot.')}</em></h1>
+<p>${t('ManyChat’e ayda 15–39 $ ödüyorsan Instagram DM otomasyonlarını kendi Cloudflare hesabında ücretsiz kotalarla 0 TL’ye çalıştır. OAuth 2.1 Remote MCP ile doğrudan ChatGPT’den yönet.', 'Paying $15–$39 a month for ManyChat? Run Instagram DM automations for free within your Cloudflare quotas. Manage them from ChatGPT with OAuth 2.1 Remote MCP.')}</p>
+<div class="actions"><a class="btn primary" href="#setup">${t('5 Dakikada Kur', '5-minute setup')}${i('arrow')}</a>${ext(repo, i('github') + t('GitHub’da İncele', 'View on GitHub'), 'btn')}</div>
+<div class="perks">${i('check')}${t('MIT lisansı', 'MIT license')}${i('check')}<a href="#compare">${t('Ücretsiz kotalarda 0 TL', 'Free within usage limits')}</a></div>
+</div>
+<div class="scene" aria-label="${t('Örnek Instagram yorumu ve otomatik DM', 'Example Instagram comment and automatic DM')}">
+<div class="halo"></div>
+<svg class="scribble" viewBox="0 0 600 590" fill="none" aria-hidden="true">
+<path d="M87 268q-49 68 14 115c26 20 47-10 24-21-38-18-57 79 40 89m-18-21 22 21-26 15" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m488 151 22-27m-12 42 39-14m-34 31 22 4" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+<path d="M150 46q0 24-21 24 21 1 21 25 1-24 22-25-21 0-22-24m353 237q0 16-14 16 14 1 14 17 1-16 15-17-14 0-15-16" fill="currentColor"/>
+</svg>
+<div class="device">
+<div class="screen">
+<div class="statusbar"><b>9:41</b><span></span><svg width="58" height="15" viewBox="0 0 58 15" fill="currentColor"><path d="M1 12V9h2v3Zm4 0V7h2v5Zm4 0V5h2v7Zm4 0V2h2v10ZM18 5Q25 -1 32 5l-1.4 1.5q-5.6-4.5-11.2 0Zm3 3q4-4 8 0l-1.5 1.4q-2.5-2.4-5 0Zm2.5 2.5q1.5-1.5 3 0L25 12Z"/><rect x="36" y="2" width="19" height="10" rx="3" stroke="currentColor" fill="none"/><rect x="37.5" y="3.5" width="16" height="7" rx="1.5"/><path d="M56.5 5v4q3-2 0-4"/></svg></div>
+<div class="ig-title">${i('back')}${t('Gönderiler', 'Posts')}</div>
+<div class="ig-info">${landscape}<span><b>rota.studio</b><small>Positano, Italia</small></span><strong>•••</strong></div>
+<img class="beach" src="/assets/amalfi.jpg" fetchpriority="high" alt="${t('Positano sahilinde renkli evler', 'Colourful houses by the beach in Positano')}">
+<div class="ig-icons">${i('heart')}${i('comment')}${i('send')}${i('save')}</div>
+<div class="caption"><b>${t('1.284 beğenme', '1,284 likes')}</b><p><b>rota.studio</b> ${t('İtalya rotamı ister misin? 🍋 Yorumlara “rehber” yaz!', 'Want my Italy itinerary? 🍋 Comment “guide” below!')}</p></div><div class="line"></div></div>
+</div>
+<div class="floating from">${avatar}<div><small>deniz.k <span>· ${t('Şimdi', 'Now')}</span></small><strong>${word} 🙌</strong></div>${i('heart')}</div>
+<div class="floating to"><div class="air">${i('send')}</div><div><small>${t('Otomatik DM', 'Automatic DM')} <span>· ${t('Şimdi', 'Now')}</span></small><strong>${t('İşte İtalya rehberin! 🍋', 'Here’s your Italy guide! 🍋')}</strong><a href="#setup">${t('Rehberi aç', 'Open guide')}${i('up')}</a></div></div>
+</div></div></div>
+<section id="features" class="wrap features">
+${[
+  [
+    'branch',
+    t('Akışını tasarla', 'Build your flow'),
+    t(
+      'Yoruma, DM’e veya hikâye yanıtına göre farklı mesajlar gönder.',
+      'Send different replies for comments, DMs and stories.',
+    ),
+  ],
+  [
+    'chart',
+    t('Sonuçları ölç', 'Measure results'),
+    t(
+      'Hızlı yanıtları ve bağlantı tıklamalarını takip et. İki metni A/B testiyle karşılaştır.',
+      'Track replies and clicks. Compare two opening messages with an A/B test.',
+    ),
+  ],
+  [
+    'mcp',
+    t('Yapay zekâya bağla', 'Connect your AI'),
+    t(
+      'MCP ile Claude, ChatGPT veya Cursor’dan otomasyonlarını yönet.',
+      'Manage automations through MCP in Claude, ChatGPT or Cursor.',
+    ),
+  ],
+]
+  .map(([ic, title, p]) => `<article>${i(ic)}<h3>${title}</h3><p>${p}</p></article>`)
+  .join('')}
+</section>
+${useCases(t)}<section id="demo" class="wrap section"><div class="lab">
+<div><div class="eyebrow">${t('Canlı demo', 'Live demo')}</div><h2>${t('Kendi mesajını dene.', 'Try your own reply.')}</h2>
+<p>${t('Kelimeyi ve mesajı değiştir, ardından örnek bir yorum gönder. Demo yalnızca bu tarayıcıda çalışır.', 'Change the keyword and reply, then send a sample comment. This demo runs entirely in your browser.')}</p>
+<label>${t('Tetikleyici kelime', 'Trigger keyword')}<input id="keyword" maxlength="45" value="${word}"></label>
+<label>${t('Otomatik mesaj', 'Automatic reply')}<textarea id="message" rows="3" maxlength="320">${t('Selam {username}! İşte İtalya rehberin. 🍋', 'Hey {username}! Here’s your Italy guide. 🍋')}</textarea></label>
+<label>${t('Herkese açık yorum yanıtı', 'Public comment reply')}<input id="publicText" maxlength="180" value="${t('DM’den gönderdim! 🙌', 'Check your DMs! 🙌')}"></label><label>${t('Hızlı yanıt butonu', 'Quick reply button')}<input id="quickText" maxlength="20" value="${t('Linki gönder', 'Send link')}"></label><button class="reset" id="reset">${t('Örneğe dön', 'Reset example')}</button></div>
+<div class="sandbox"><div class="phoneTop">9:41 <i></i> ▮▮▮</div>
+<div class="account">${landscape}rota.studio<small>${t('Simülasyon', 'Simulation')}</small></div>
+<div class="conversation" aria-live="polite"><div class="msg user" id="sample">${word} 🙌</div><div class="publicView" id="publicView"></div><div class="msg auto" id="response"></div><div id="quickView"></div><small id="result"></small></div>
+<form id="try"><label for="comment">${t('Deniz’in yorumu', 'Deniz’s comment')}</label>
+<div class="composer"><input id="comment" maxlength="120" value="${word} 🙌" required><button aria-label="${t('Yorumu dene', 'Send test comment')}" type="submit">${i('send')}</button></div></form></div>
+</div></section>
+${guide(lang)}
+${guides(lang, t, ext, i)}
+${comparison(lang)}
+`
+}
+function guide(lang) {
+  const t = langs(lang)
+  const steps = [
+    [
+      t('Cloudflare’a kur', 'Deploy to Cloudflare'),
+      t(
+        'GitHub ve Cloudflare hesaplarınla oturum aç. Dağıtım düğmesinden projeyi oluştur. D1 bağlantısının adı <code>DB</code> olarak kalsın. Tek gizli değişken olan <code>ADMIN_PASSWORD</code> için en az 16 karakterlik rastgele bir parola belirle. Dağıtım bitince kendi Worker adresinden panele gir.',
+        'Sign in to GitHub and Cloudflare. Create the project with the deploy button. Keep the D1 binding named <code>DB</code>. Set <code>ADMIN_PASSWORD</code> to a unique random password of at least 16 characters. Sign in at your new Worker address.',
+      ),
+      ext(deploy, i('cloud') + 'Deploy to Cloudflare' + i('up'), 'btn dark'),
+    ],
+    [
+      t('Instagram hesabını bağla', 'Connect Instagram'),
+      t(
+        'Meta uygulamanda Instagram mesaj ve içerik yönetimini seç. <b>API setup with Unified login</b> bölümünde profesyonel hesabını bağla. <code>instagram_basic</code>, <code>instagram_manage_comments</code> ve <code>instagram_manage_messages</code> izinlerini kontrol et. Varsa Never seçeneğiyle süresiz anahtar üret. Süreyi Meta’dan kontrol et. EAA ön eki tek başına süreyi göstermez. DropDM’de ikinci adıma erişim anahtarını (<code>EAA…</code>), <b>App settings → Basic</b> altındaki App Secret değerini ve Instagram Account ID’yi gir. Uygulama kimliği farklıdır.',
+        'Choose Instagram messaging and content in your Meta app. Connect your professional account in <b>API setup with Unified login</b>. Check instagram_basic, instagram_manage_comments and instagram_manage_messages. Choose Never if available and verify expiration in Meta. EAA does not imply a permanent token. In DropDM step 2 enter the access token (<code>EAA…</code>), the App Secret under <b>App settings → Basic</b> and the Instagram Account ID. The app ID is a separate number.',
+      ),
+      ext('https://developers.facebook.com/apps/', 'Meta for Developers ' + i('up')),
+    ],
+    [
+      t('Webhook’u doğrula', 'Verify the webhook'),
+      t(
+        'DropDM’in üçüncü adımındaki Webhook URL ve Verify Token değerlerini Meta’da <b>Configure webhooks</b> bölümüne kopyala. Doğrulayıp kaydet. <code>comments</code> ve <code>messages</code> alanlarını aç. Canlı yayın, sohbet başlangıcı ve DM bağlantıları için <code>live_comments</code>, <code>messaging_postbacks</code> ve <code>messaging_referral</code> ekle. Panelde Otomasyonlar → Meta araçları bölümünden ek alanlara abone ol. Verify Token adresi doğrular. DropDM, gelen olayların imzasını App Secret ile kontrol eder.',
+        'Copy the Webhook URL and Verify Token from step 3 into <b>Configure webhooks</b> in Meta. Verify and save, then enable <code>comments</code> and <code>messages</code>. For live comments, starters and referrals, add live_comments, messaging_postbacks and messaging_referral. Subscribe to extra fields under Automations → Meta tools. The Verify Token confirms your Worker URL. DropDM checks event signatures with the App Secret.',
+      ),
+      ext(
+        'https://developers.facebook.com/documentation/instagram-platform/webhooks/setup',
+        t('Meta webhook rehberi', 'Meta webhook guide') + i('up'),
+      ),
+    ],
+    [
+      t('Aboneliği kontrol et', 'Check subscriptions'),
+      t(
+        'Dördüncü adımda <b>Bağlantıyı Canlı Test Et</b> düğmesiyle hesap aboneliğini etkinleştir. Dış hesaplarla kullanmadan önce Meta’da yayın durumunu (Live / Published), gereken izinleri ve incelemeyi kontrol et. Yeşil kart tek başına DM teslimini kanıtlamaz.',
+        'In step 4 select <b>Test live connection</b> to subscribe the account. Check Live / Published status, permissions and review before use with external accounts. A green test alone cannot confirm DM delivery.',
+      ),
+      ext(
+        'https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/permissions',
+        t('Erişim düzeyleri', 'Access levels') + i('up'),
+      ),
+    ],
+    [
+      t('İlk otomasyonunu dene', 'Test your first flow'),
+      t(
+        'Otomasyonlar → TESTDM hazır akışını aç. Bir gönderi seç. Anahtar kelime ve açılış DM’ini yazıp kuralı etkinleştir. İzinli ikinci bir hesaptan yeni yorum yaz. Mesaj isteklerine ve DropDM’de Mesaj geçmişi bölümüne bak. İmza hatasında doğru Meta uygulamasının App Secret değerini kontrol et.',
+        'In Automations, open the TESTDM template and choose a post, keyword and opening DM, then activate the rule. Leave a new comment from an eligible second account. Check message requests and DropDM’s Message history. For a signature mismatch, verify the App Secret of the sending Meta app.',
+      ),
+      ext(repo + '/blob/main/SETUP_WITH_AI.md', t('Yapay zekâ ile kurulum', 'Setup with AI') + i('up')),
+    ],
+  ]
+  const images = steps.map(([title], index) =>
+    index
+      ? `<button type="button" class="shot" aria-label="${t('Büyüt', 'Enlarge')} · ${title}"><img loading="lazy" src="/assets/${lang}-${index}.png" alt="${title}">${i('zoom')}</button>`
+      : `<div class="diagram"><div>${i('github')}GitHub</div>${i('arrow')}<div>${i('cloud')}Cloudflare</div>${i('arrow')}<div><img src="/mark.svg" alt="" width="32" height="32">DropDM</div></div>`,
+  )
+  return `<section class="wrap section" id="setup"><div class="eyebrow">${t('Kurulum rehberi', 'Setup guide')}</div>
+<h2>${t('Beş adımda kendi panelini kur.', 'Your own panel in five steps.')}</h2>
+<p class="intro-text">${t('Hesapların ve izinlerin hazırsa yaklaşık 5 dakika sürer. Meta incelemesi ve dağıtım daha uzun sürebilir. Görseller örnek verilerle hazırlandı.', 'Allow about 5 minutes with your accounts and permissions ready. Deployment and Meta review can take longer. Screenshots use sample data.')}</p>
+<div class="steps">${steps.map(([title, text, link], index) => `<details name="setup"${index === 0 ? ' open' : ''}><summary><span>0${index + 1}</span>${title}<b>+</b></summary><div class="step"><div><p>${text}</p>${link}</div>${images[index]}</div></details>`).join('')}</div>
+<div class="row docs">${ext(repo + '/blob/main/' + t('README.tr.md', 'README.md'), t('Ayrıntılı kurulum rehberi', 'Full installation guide') + i('up'))}${ext(sponsors, i('heart') + t(' Projeyi destekle', ' Sponsor the project'), 'support')}</div>
+<dialog id="lightbox"><button aria-label="${t('Kapat', 'Close')}">${i('close')}</button><img alt=""></dialog></section>`
+}
+
+function comparison(lang) {
+  const t = langs(lang)
+  const rows = [
+    [
+      t('Maliyet', 'Cost'),
+      t(
+        'MIT lisansı ücretsiz. Cloudflare ücretsiz kotalarında 0 TL.',
+        'Free MIT license. No hosting fee within Cloudflare free quotas.',
+      ),
+      t('Ücretsiz plan ve kullanıma göre ücretli paketler.', 'Free plan and paid tiers based on usage.'),
+    ],
+    [
+      t('Veriler', 'Data'),
+      t(
+        'Kendi Cloudflare D1 veritabanında. Erişimi ve saklama süresini sen yönetirsin.',
+        'Your Cloudflare D1 database. You manage access and retention.',
+      ),
+      t(
+        'ManyChat altyapısında, hizmetin veri işleme koşullarına göre.',
+        'Hosted by Manychat under its data processing terms.',
+      ),
+    ],
+    [
+      t('Instagram', 'Instagram'),
+      t('Resmî Meta API ve kendi Meta uygulaman.', 'Official Meta API through your own Meta app.'),
+      t(
+        'Resmî Meta API ve sağlayıcının bağlantısı.',
+        'Official Meta API through the provider’s integration.',
+      ),
+    ],
+    [
+      'MCP',
+      t('ChatGPT için OAuth 2.1, altı araç.', 'OAuth 2.1 for ChatGPT, six tools.'),
+      t(
+        'Harici bağlayıcı seçenekleri var. Plan ve erişim koşullarını kontrol et.',
+        'Third-party connectors are available. Check plan and access requirements.',
+      ),
+    ],
+    [
+      t('Kişiler', 'Contacts'),
+      t(
+        'Yazılım sınırı yok. D1 ve Meta kotaları geçerli.',
+        'No software cap. D1 and Meta quotas apply.',
+      ),
+      t('Paket ve aktif kişi sayısına bağlı.', 'Plan and active contact tiers.'),
+    ],
+    [
+      'Webhook / n8n',
+      'HMAC-SHA256 · n8n, Make, Zapier',
+      t('Pakete bağlı harici istekler.', 'External requests on eligible plans.'),
+    ],
+    [
+      'Telegram',
+      t('Bot ile filtreli bildirim.', 'Filtered bot notifications.'),
+      t('Kanal veya harici entegrasyon.', 'Channel or external integration.'),
+    ],
+    [
+      'BYOK AI',
+      'Gemini · OpenAI',
+      t('ManyChat AI seçenekleri pakete bağlı.', 'Manychat AI depends on plan.'),
+    ],
+    [
+      t('Bakım', 'Maintenance'),
+      t('Kurulum ve güncellemeler sende.', 'You deploy and update the software.'),
+      t('Platformu sağlayıcı işletir.', 'The provider operates the platform.'),
+    ],
+  ]
+  return `<section id="compare" class="wrap section"><div class="eyebrow">${t('Karşılaştırma', 'Comparison')}</div><h2>DropDM <em>${t('ve', 'and')}</em> ManyChat</h2>
+<table><thead><tr><th>${t('Özellik', 'Feature')}</th><th>DropDM</th><th>ManyChat</th></tr></thead><tbody>
+${rows.map(([a, b, c]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>
+<div class="sources">${ext('https://manychat.com/pricing', t('ManyChat fiyatları', 'Manychat pricing'))}${ext('https://help.manychat.com/en/articles/17741893-is-manychat-a-meta-business-partner', 'ManyChat & Meta')}${ext('https://developers.cloudflare.com/workers/platform/limits/', 'Workers Free')}${ext('https://developers.cloudflare.com/d1/platform/pricing/', 'D1 Free')}</div>
+<aside id="safety"><h3>${i('shield')}${t('Güvenlik ve Meta limitleri', 'Safety and Meta limits')}</h3>
+<p>${t('Instagram’ın özel yanıt ve mesaj süresi kuralları, aynı Meta API’sini kullanan ManyChat için de geçerli. Plan kotaları ve hizmetlerin kendi güvenlik ayarları farklı olabilir. İlk özel mesaj tek başına 24 saatlik süreyi başlatmaz. Alıcının yanıtı veya hızlı yanıt düğmesine dokunması gerekir.', 'Meta’s Instagram private reply and messaging windows also apply to ManyChat when it uses the same API. Plan caps and security controls can differ. The initial private message alone does not open the 24-hour window. A reply or quick reply interaction is needed.')} ${ext('https://help.manychat.com/en/articles/17741897-instagram-post-and-reel-comments-trigger', 'ManyChat ↗')}</p><ol>
+<li>${t('Bir gönderi veya Reels yorumu için 7 gün içinde tek özel yanıt gönderilebilir. Sonraki mesajlar alıcının yanıtından itibaren 24 saat içinde gönderilir. Uygulama ve profesyonel hesap başına saatlik 750 özel yanıt çağrısı sınırı gönderi ve Reels yorumları içindir. Spam ve şikâyetler hesap kısıtlamasıyla sonuçlanabilir.', 'One private reply is allowed within 7 days of a post or Reel comment. Follow-ups require a response and must arrive within 24 hours of it. The 750 calls per hour per app and professional account limit applies to private replies for posts and Reels. Spam and complaints may lead to restrictions.')} ${ext('https://developers.facebook.com/documentation/instagram-platform/private-replies', t('Yanıt kuralları', 'Reply rules'))} · ${ext('https://developers.facebook.com/docs/graph-api/overview/rate-limiting/', t('Kotalar', 'Rate limits'))}</li>
+<li>${t('Güçlü bir yönetici parolası kullan. Erişim anahtarını ve App Secret değerini sadece kendi paneline gir. GitHub’a, sohbete veya ekran görüntüsüne koyma. Açığa çıkan bilgileri yenile.', 'Use a strong admin password. Enter the token and App Secret only in your private panel. Keep them out of GitHub, chats and screenshots. Rotate exposed credentials.')}</li>
+<li>${t('Standart erişim, uygulamada rolü olan kişilerle testi destekler. Başka işletmelerin hesaplarını bağlamak için Live modu ve App Review üzerinden gerekli gelişmiş izinler gerekir. Meta işletme doğrulaması da isteyebilir.', 'Standard Access supports testing with app roles. Connecting other businesses requires Live mode and the relevant Advanced Access permissions through App Review. Meta may also require business verification.')} ${ext('https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/permissions', t('İzinler', 'Permissions'))}</li>
+<li>${t('DropDM MIT lisansıyla garantisiz sunulur. İçerik, izinler ve kişisel veriler kendi kurulumunu yöneten kişinin sorumluluğundadır.', 'DropDM is provided under MIT without warranty. Operators are responsible for content, permissions and personal data in their deployments.')}</li></ol></aside></section>`
+}
+export function privacyText(lang) {
+  const t = langs(lang)
+  const part = readFileSync(new URL('./privacy.html', import.meta.url), 'utf8')
+    .split('<article lang="' + lang + '">')[1]
+    .split('</article>')[0]
+  return (
+    '<section class="wrap section policy"><a href="' +
+    url(lang, false) +
+    '">' +
+    i('back') +
+    t('Ana sayfa', 'Home') +
+    '</a>' +
+    part +
+    ext('https://www.cloudflare.com/privacypolicy/', 'Cloudflare') +
+    ' · ' +
+    ext('https://www.instagram.com/hasanyahsi.dev/', '@hasanyahsi.dev') +
+    '</section>'
+  )
+}

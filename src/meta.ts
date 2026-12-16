@@ -3,6 +3,8 @@ import { record, finish, type Detail, type Receipt } from './webhook-log'
 import { matches, normalize, list, type Rule } from './automations'
 import { valid, blocked, remember, touch, now } from './contacts'
 import { type Session, startFlow, continueFlow } from './flows'
+import { dispatcher } from './integrations'
+import { fallback } from './ai'
 import { media } from './graph'
 import type { Context } from 'hono'
 import type { App } from './storage'
@@ -99,6 +101,7 @@ async function comment(ctx: Session, v: Value, live: boolean, trace: Detail) {
     commentId,
     true,
     trace,
+    text,
   )
 }
 
@@ -155,14 +158,43 @@ async function reply(ctx: Session, e: Event, trace: Detail) {
   if (!rule && post) rule = pick('starter').find((r) => post.payload === 'starter_' + r.id)
   if (!rule && mention) rule = match('mention')
   if (!rule && msg?.reply_to?.story) rule = match('story')
-  if (!rule && text) rule = match('dm') || match('default')
-  if (!rule) return 'ignored'
+  if (!rule && text) rule = match('dm')
   const source = 'dm:' + (await digest(user + ':' + (mid || String(e.timestamp || random()))))
   const name = await db
     .prepare('SELECT username FROM contacts WHERE user_id=?')
     .bind(user)
     .first<string>('username')
-  return startFlow(ctx, rule, user, name || '', source, false, trace)
+  if (!rule && text) {
+    const standard = match('default')
+    const notify = () =>
+      ctx.services?.emit('dm.received', {
+        user_id: user,
+        username: name || '',
+        automation_id: null,
+        automation_name: 'DM',
+        message: text.slice(0, 500),
+      })
+    if (
+      msg &&
+      !post &&
+      !mention &&
+      !referral &&
+      !msg.reply_to?.story &&
+      time > 0 &&
+      Number.isFinite(time) &&
+      time <= Date.now() + 60000
+    ) {
+      const ai = await fallback(ctx, user, name || '', source, text, instant, trace)
+      if (ai) {
+        notify()
+        return ai
+      }
+    }
+    if (!standard) notify()
+    rule = standard
+  }
+  if (!rule) return 'ignored'
+  return startFlow(ctx, rule, user, name || '', source, false, trace, text)
 }
 
 async function processEntries(ctx: Session, entries: Entry[], id: number | null) {
@@ -260,7 +292,7 @@ export async function webhook(c: Context<App>) {
     const id = await record(db, receipt, 200, 'pending')
     c.executionCtx.waitUntil(
       processEntries(
-        { db, auth, origin: new URL(c.req.url).origin },
+        { db, auth, services: dispatcher(c.env, c.executionCtx), origin: new URL(c.req.url).origin },
         envelopes.flatMap((e) => e.entry),
         id,
       ),
