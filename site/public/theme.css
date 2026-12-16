@@ -272,6 +272,13 @@ h1 {
   max-width: 465px;
   letter-spacing: -0.015em;
 }
+.pitch > p a {
+  color: var(--blue);
+  font-weight: 550;
+}
+.pitch > p a:hover {
+  text-decoration: underline;
+}
 .actions {
   gap: 12px;
   margin: 32px 0 21px;
@@ -639,6 +646,66 @@ h2 {
 }
 .intro-text {
   max-width: 680px;
+}
+.estimate {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6%;
+  align-items: center;
+  margin: 30px 0 24px;
+  padding: clamp(20px, 3vw, 42px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: white;
+}
+.estimate label {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 600;
+}
+.estimate label b,
+.estimate strong {
+  color: var(--blue);
+}
+.estimate input {
+  width: 100%;
+  cursor: pointer;
+  accent-color: var(--blue);
+  margin: 7px 0 15px;
+}
+.estimate small {
+  display: block;
+  font-size: 14px;
+  color: var(--copy);
+}
+.estimate > div + div {
+  border-radius: 18px;
+  padding: clamp(16px, 2.5vw, 36px);
+  background: var(--pale);
+}
+.estimate strong {
+  display: block;
+  margin: 10px 0;
+  font-size: clamp(25px, 3vw, 46px);
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+}
+.estimate .limit {
+  color: #a23116;
+  font-weight: 650;
+}
+#capacity p:not(.intro-text) {
+  margin-bottom: 12px;
+}
+#capacity .sources {
+  margin-bottom: 0;
+}
+@media (max-width: 800px) {
+  .estimate {
+    grid-template-columns: 100%;
+    gap: 20px;
+  }
 }
 .steps {
   margin-top: 35px;
@@ -1235,6 +1302,18 @@ footer .row,
 }
 #integrations .step {
   padding: 12px 0;
+}
+#integrations .step p {
+  line-height: 1.55;
+  margin: 6px 0 22px;
+}
+#integrations .step ul {
+  margin: 8px 0;
+  padding-left: 1.2em;
+  line-height: 1.55;
+}
+#integrations li + li {
+  margin-top: 5px;
 }
 #integrations .shot {
   max-width: 420px;

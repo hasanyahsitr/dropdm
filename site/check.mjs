@@ -34,6 +34,10 @@ for (const [path, lang] of [
     if (url.hash) assert.ok(read(target).includes('id="' + url.hash.slice(1) + '"'), ref)
   }
   if (!path.includes('privacy')) {
+    const pitch = html.split('class="pitch"')[1].split('class="actions"')[0]
+    for (const name of ['ChatGPT', 'Claude', 'Gemini CLI', 'Grok Build', 'Cursor', 'Antigravity', 'n8n', 'Make', 'Zapier'])
+      assert.ok(pitch.includes(name), name)
+    assert.ok(html.includes('href="#capacity"') && html.includes('id="dm-count"'))
     assert.equal((html.match(/class="shot"/g) || []).length, 11)
     assert.doesNotMatch(html, /id="demo"|#demo|unsplash|James Dant|id="try"/i)
     assert.equal((html.match(/role="tab"/g) || []).length, 3)

@@ -1,6 +1,7 @@
 import { prompts } from './prompts.mjs'
 import { readFileSync } from 'node:fs'
 import { guides, useCases } from './more.mjs'
+import { capacity } from './capacity.mjs'
 import { icon as i, mark, landscape, avatar } from './icons.mjs'
 export const repo = 'https://github.com/hasanyahsitr/dropdm'
 const sponsors = 'https://github.com/sponsors/hasanyahsitr'
@@ -51,11 +52,14 @@ export function landing(lang) {
   const word = t('rehber', 'guide')
   return `<div class="intro"><div class="wrap hero">
 <div class="pitch">
-<div class="eyebrow"><span></span>${t('Açık kaynak Instagram otomasyonu', 'Open-source Instagram automation')}</div>
+<div class="eyebrow"><span></span>${t('Açık kaynak ManyChat alternatifi', 'Open-source ManyChat alternative')}</div>
 <h1>${t('Yorumdan DM’e,', 'Comment to DM,')}<br><em>${t('tam otomatik.', 'on autopilot.')}</em></h1>
-<p>${t('ManyChat’e ayda 15–39 $ ödüyorsan Instagram DM otomasyonlarını kendi Cloudflare hesabında ücretsiz kotalarla 0 TL’ye çalıştır. OAuth 2.1 Remote MCP ile doğrudan ChatGPT’den yönet.', 'Paying $15–$39 a month for ManyChat? Run Instagram DM automations for free within your Cloudflare quotas. Manage them from ChatGPT with OAuth 2.1 Remote MCP.')}</p>
+<p>${t(
+  'Instagram DM otomasyonlarını kendi Cloudflare hesabında ücretsiz kotalarla 0 TL’ye çalıştır. Akışlarını <a href="#mcp">ChatGPT, Claude, Gemini CLI, Grok Build, Cursor veya Antigravity</a> ile yönet. <a href="#integrations">n8n, Make veya Zapier</a> ile müşteri taleplerini ekibine ilet.',
+  'Run Instagram DM automations on your own Cloudflare account for free within usage limits. Manage flows with <a href="#mcp">ChatGPT, Claude, Gemini CLI, Grok Build, Cursor or Antigravity</a>. Route leads to your team with <a href="#integrations">n8n, Make or Zapier</a>.',
+)}</p>
 <div class="actions"><a class="btn primary" href="#setup">${t('5 Dakikada Kur', '5-minute setup')}${i('arrow')}</a>${ext(repo, i('github') + t('GitHub’da İncele', 'View on GitHub'), 'btn')}</div>
-<div class="perks">${i('check')}${t('MIT lisansı', 'MIT license')}${i('check')}<a href="#compare">${t('Ücretsiz kotalarda 0 TL', 'Free within usage limits')}</a></div>
+<div class="perks">${i('check')}${t('MIT lisansı', 'MIT license')}${i('check')}<a href="#capacity">${t('Ücretsiz kotanı hesapla', 'Estimate free usage')}</a></div>
 </div>
 <div class="scene" aria-label="${t('Örnek Instagram yorumu ve otomatik DM', 'Example Instagram comment and automatic DM')}">
 <div class="halo"></div>
@@ -96,10 +100,10 @@ ${[
   ],
   [
     'mcp',
-    t('Yapay zekâya bağla', 'Connect your AI'),
+    t('Soruları yanıtla', 'Answer questions'),
     t(
-      'MCP ile Claude, ChatGPT veya Cursor’dan otomasyonlarını yönet.',
-      'Manage automations through MCP in Claude, ChatGPT or Cursor.',
+      'Kuralların dışında kalan DM’leri kendi SSS metninle Gemini, OpenAI, Claude veya Grok yanıtlasın.',
+      'Let Gemini, OpenAI, Claude or Grok use your FAQ to answer DMs that don’t match a rule.',
     ),
   ],
 ]
@@ -107,6 +111,7 @@ ${[
   .join('')}
 </section>
 ${useCases(t)}
+${capacity(t, ext)}
 ${guide(lang)}
 ${guides(lang, t, ext, i)}
 ${comparison(lang)}

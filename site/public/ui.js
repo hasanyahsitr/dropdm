@@ -16,12 +16,45 @@ document.addEventListener('click', (e) => {
 })
 function langLink() {
   const hash = location.hash
-  $('#lang').hash = /^#(features|examples|mcp|integrations|agent|help|setup|compare|safety)$/.test(hash)
+  $('#lang').hash = /^#(features|examples|capacity|mcp|integrations|agent|help|setup|compare|safety)$/.test(hash)
     ? hash
     : ''
 }
 window.addEventListener('hashchange', langLink)
 langLink()
+
+if ($('#capacity')) {
+  const fmt = new Intl.NumberFormat(tr ? 'tr-TR' : 'en-US', { maximumFractionDigits: 1 })
+  const num = fmt.format
+  const pct = (n) => tr ? '%' + num(n) : num(n) + '%'
+  function estimate() {
+    const comments = $('#volume').valueAsNumber
+    const match = $('#matched').valueAsNumber
+    const taps = $('#taps').valueAsNumber
+    $('#volume-value').textContent = num(comments)
+    $('#matched-value').textContent = pct(match)
+    $('#taps-value').textContent = pct(taps)
+    const first = comments * match / 100
+    const second = first * taps / 100
+    const writes = Math.ceil(4 * (comments - first) + 22 * (first - second) + 47 * second)
+    const daily = num(first + second)
+    const flows = num(Math.round(first * 30))
+    $('#dm-count').textContent = num(Math.round((first + second) * 30)) + ' DM'
+    $('#flow-count').textContent = tr
+      ? `Günde ${daily} DM · 30 günde ${flows} akış`
+      : `${daily} DMs per day · ${flows} flows over 30 days`
+    $('#usage-count').textContent = tr
+      ? `Günlük D1 yazma ihtiyacı yaklaşık ${num(writes)} satır (kotanın ${pct(writes / 1000)} kadarı).`
+      : `About ${num(writes)} rows written per day, or ${pct(writes / 1000)} of the daily D1 write allowance.`
+    const note = $('#capacity-note')
+    note.classList.toggle('limit', writes >= 100000)
+    note.textContent = writes >= 100000
+      ? (tr ? 'Yazma kotası doluyor. Bu hacimde ücretsiz planda gönderimler durabilir.' : 'Write limit reached. Delivery may stop at this volume on the free plan.')
+      : (tr ? 'Yalnızca yorum akışlarının tahmini yazma yükü. Gönderim garantisi yoktur.' : 'Only the estimated write load from comment flows. Delivery is not guaranteed.')
+  }
+  $('#capacity').addEventListener('input', estimate)
+  estimate()
+}
 
 if ($('#setup')) {
   const tabs = [...document.querySelectorAll('[role="tab"]')]

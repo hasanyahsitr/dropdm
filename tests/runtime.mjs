@@ -11,10 +11,11 @@ export const exported = []
 export const mockToken = 'IGA' + randomUUID()
 export const facebookToken = 'EAA' + randomUUID()
 export const otherToken = 'other-' + randomUUID()
-export function start() {
+export function start(measure = false) {
   return new Miniflare(
     convertV4MiniflareOptions({
       modules: [
+        ...(measure ? [{ type: 'ESModule', path: 'tests/meter.mjs' }] : []),
         { type: 'ESModule', path: '.smoke/index.js' },
         ...readdirSync('.smoke')
           .filter((f) => /\.(sql|html|css|client)$/.test(f))
