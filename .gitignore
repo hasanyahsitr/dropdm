@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+.smoke/
+.dev.vars*
+!.dev.vars.example
+.env*
+*.log
+.DS_Store

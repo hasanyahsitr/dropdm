@@ -1,0 +1,253 @@
+const blank = () => ({
+  name: '',
+  keywords: '',
+  media_id: '',
+  opening: '',
+  button: '',
+  followup: '',
+  active: true,
+})
+function panel() {
+  return {
+    lang: localStorage.getItem('lang') === 'en' ? 'en' : 'tr',
+    busy: false,
+    ready: false,
+    signed: false,
+    password: '',
+    notice: '',
+    failed: false,
+    timer: null,
+    state: {},
+    creds: { account: '', token: '', secret: '' },
+    result: null,
+    tab: 'setup',
+    step: 1,
+    dashboard: { stats: {}, rules: [], logs: [] },
+    form: blank(),
+    specific: false,
+    two: false,
+    key: '',
+    client: 'Cursor',
+    clients: ['Cursor', 'Claude Desktop', 'ChatGPT', 'Responses API'],
+    approval: location.pathname === '/oauth/authorize',
+    endpoint: location.origin + '/mcp',
+    approve() {
+      return this.run(async () => {
+        const data = await this.api(
+          'authorize',
+          'POST',
+          Object.fromEntries(new URLSearchParams(location.search)),
+        )
+        location.replace(data.url)
+      })
+    },
+    t(tr, en) {
+      return this.lang === 'tr' ? tr : en
+    },
+    change() {
+      this.lang = this.t('en', 'tr')
+      localStorage.setItem('lang', this.lang)
+      document.documentElement.lang = this.lang
+    },
+    get steps() {
+      return ['Meta', this.t('Hesap', 'Account'), 'Webhook', this.t('Test', 'Test')]
+    },
+    get cards() {
+      return [
+        [this.t('Gönderilen DM', 'Sent DMs'), this.dashboard.stats.total, 'send'],
+        [this.t('Son 24 saat', 'Last 24 hours'), this.dashboard.stats.today, 'clock'],
+        [this.t('Aktif otomasyon', 'Active rules'), this.dashboard.stats.active, 'bolt'],
+      ]
+    },
+    get config() {
+      const url = location.origin + '/mcp',
+        key = this.key || 'MCP_API_KEY'
+      const remote = { url, headers: { Authorization: 'Bearer ' + key } }
+      const desktop = {
+        command: 'npx',
+        args: ['-y', 'mcp-remote', url, '--header', 'Authorization:${AUTH_HEADER}'],
+        env: { AUTH_HEADER: 'Bearer ' + key },
+      }
+      const chat = {
+        tools: [
+          {
+            type: 'mcp',
+            server_label: 'opendm',
+            server_url: url,
+            authorization: key,
+            require_approval: 'always',
+          },
+        ],
+      }
+      const plugin = { mcpServers: { opendm: { type: 'http', url } } }
+      return JSON.stringify(
+        this.client === 'ChatGPT'
+          ? plugin
+          : this.client === 'Responses API'
+            ? chat
+            : { mcpServers: { opendm: this.client === 'Cursor' ? remote : desktop } },
+        null,
+        2,
+      )
+    },
+    toast(message, failed = false) {
+      clearTimeout(this.timer)
+      this.notice = message
+      this.failed = failed
+      this.timer = setTimeout(() => (this.notice = ''), 4500)
+    },
+    async run(fn) {
+      if (this.busy) return
+      this.busy = true
+      try {
+        await fn()
+      } catch (e) {
+        this.toast(
+          {
+            password: this.t('Parola hatalı.', 'Incorrect password.'),
+            session: this.t('Oturum sona erdi.', 'Session expired.'),
+            limit: this.t('10 dakika sonra tekrar dene.', 'Try again in 10 minutes.'),
+            invalid: this.t(
+              'Alanları kontrol et. STOP ve DURDUR düğme adı olamaz.',
+              'Check the fields. STOP and DURDUR are reserved.',
+            ),
+          }[e.message] ||
+            this.t('İşlem başarısız. Bağlantıyı kontrol et.', 'Request failed. Check your connection.'),
+          true,
+        )
+      } finally {
+        this.busy = false
+        this.ready = true
+      }
+    },
+    async api(path, method = 'GET', body = {}) {
+      const r = await fetch('/api/' + path, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: method === 'GET' ? undefined : JSON.stringify(body),
+      })
+      const data = await r.json()
+      if (!r.ok) {
+        if (r.status === 401) {
+          this.signed = false
+          this.key = ''
+          this.$refs.editor?.close()
+        }
+        throw Error(data.error)
+      }
+      return data
+    },
+    async init() {
+      document.documentElement.lang = this.lang
+      await this.run(async () => {
+        try {
+          await this.load()
+        } catch (e) {
+          if (e.message !== 'session') throw e
+        }
+      })
+    },
+    async load() {
+      this.state = await this.api('state')
+      this.signed = true
+      if (this.approval) return
+      this.creds.account = this.state.account || ''
+      this.step = this.state.account ? 3 : 1
+      if (!this.state.tested || location.pathname === '/setup') this.nav('setup')
+      else {
+        await this.refresh()
+        this.nav('home')
+      }
+    },
+    nav(tab) {
+      this.tab = tab
+      history.replaceState(null, '', tab === 'setup' ? '/setup' : '/')
+      window.scrollTo(0, 0)
+    },
+    login() {
+      return this.run(async () => {
+        await this.api('login', 'POST', { password: this.password })
+        this.password = ''
+        await this.load()
+      })
+    },
+    logout() {
+      return this.run(async () => {
+        await this.api('logout', 'POST')
+        location.replace('/')
+      })
+    },
+    connect() {
+      return this.run(async () => {
+        await this.api('account', 'POST', this.creds)
+        this.creds.secret = this.creds.token = ''
+        this.state = await this.api('state')
+        this.result = null
+        this.step = 3
+      })
+    },
+    test() {
+      return this.run(async () => {
+        this.result = await this.api('test', 'POST')
+        this.state.tested = this.result.ok ? this.result.username : null
+      })
+    },
+    async copy(text) {
+      try {
+        await navigator.clipboard.writeText(text)
+        this.toast(this.t('Kopyalandı', 'Copied'))
+      } catch {
+        this.toast(this.t('Tarayıcı pano erişimini engelledi.', 'Clipboard access blocked.'), true)
+      }
+    },
+    async refresh() {
+      this.dashboard = await this.api('dashboard')
+    },
+    home() {
+      return this.run(async () => {
+        await this.refresh()
+        this.nav('home')
+      })
+    },
+    edit(rule) {
+      this.form = rule ? { ...rule, active: !!rule.active } : blank()
+      this.two = !!this.form.button
+      this.specific = !!this.form.media_id
+      this.$refs.editor.showModal()
+    },
+    save() {
+      return this.run(async () => {
+        const { id, ...data } = this.form
+        if (!this.specific) data.media_id = ''
+        if (!this.two) data.button = data.followup = ''
+        await this.api('automations' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', data)
+        this.$refs.editor.close()
+        await this.refresh()
+        this.toast(this.t('Kaydedildi', 'Saved'))
+      })
+    },
+    update(rule, remove = false) {
+      if (remove && !confirm(this.t('Otomasyon silinsin mi?', 'Delete this automation?'))) return
+      return this.run(async () => {
+        await this.api('automations/' + rule.id, remove ? 'DELETE' : 'PATCH', { active: !rule.active })
+        await this.refresh()
+      })
+    },
+    rotate(remove = false) {
+      if (
+        this.state.hasKey &&
+        !confirm(
+          this.t(
+            'Eski anahtar geçersiz olacak. Devam edilsin mi?',
+            'This invalidates the old key. Continue?',
+          ),
+        )
+      )
+        return
+      return this.run(async () => {
+        this.key = (await this.api('key', remove ? 'DELETE' : 'POST')).key || ''
+        this.state.hasKey = !!this.key
+      })
+    },
+  }
+}

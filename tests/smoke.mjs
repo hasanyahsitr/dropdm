@@ -1,0 +1,239 @@
+import { test, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { createHmac, createHash, randomUUID } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { start, calls, password, mockToken } from './runtime.mjs'
+
+const mf = start()
+after(() => mf.dispose())
+const base = 'https://opendm.test'
+let cookie = '',
+  key = '',
+  db
+const secret = 'mock-secret'
+const request = (path, method = 'GET', body, headers = {}) =>
+  mf.dispatchFetch(base + path, {
+    method,
+    headers: { cookie, 'Content-Type': 'application/json', ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    redirect: 'manual',
+  })
+async function api(path, method, body, status = 200) {
+  const r = await request('/api/' + path, method, body)
+  assert.equal(r.status, status, path)
+  return r.json()
+}
+const comment = (id, user = '77', text = 'İŞIĞI GÖRÜNÇ', media = '42') => ({
+  changes: [
+    {
+      field: 'comments',
+      value: { id, text, media: { id: media }, from: { id: user, username: 'ipek' } },
+    },
+  ],
+})
+const dm = (id, text, payload) => ({
+  messaging: [{ sender: { id }, message: { text, quick_reply: { payload } } }],
+})
+async function event(entry, sign = secret) {
+  const body = { object: 'instagram', entry: [{ id: '123', ...entry }] }
+  const sig = createHmac('sha256', sign).update(JSON.stringify(body)).digest('hex')
+  return (await request('/webhook', 'POST', body, { 'X-Hub-Signature-256': 'sha256=' + sig })).status
+}
+async function until(check) {
+  for (let i = 0; i < 100; i++) {
+    if (await check()) return
+    await sleep(30)
+  }
+  assert.fail('Timed out: ' + check)
+}
+const rpc = (method, params = {}, id = 1) =>
+  request('/mcp', 'POST', { jsonrpc: '2.0', id, method, params }, { Authorization: 'Bearer ' + key })
+async function tool(name, args = {}) {
+  const data = await (await rpc('tools/call', { name, arguments: args })).json()
+  assert.ok(!data.result.isError)
+  return JSON.parse(data.result.content[0].text)
+}
+
+test('Fresh D1, panel, login and origin protection', async () => {
+  assert.equal((await request('/api/state')).status, 401)
+  assert.match(await (await request('/setup')).text(), /OpenDM/)
+  assert.match(await (await request('/app.js')).text(), /function panel/)
+  assert.equal(
+    (await request('/api/login', 'POST', { password }, { Origin: 'https://other.test' })).status,
+    403,
+  )
+  await api('login', 'POST', { password: 'wrong' }, 401)
+  const r = await request('/api/login', 'POST', { password })
+  const full = r.headers.get('set-cookie')
+  assert.match(full, /HttpOnly/i)
+  assert.match(full, /Secure/i)
+  assert.match(full, /SameSite=Strict/i)
+  cookie = full.split(';')[0]
+  assert.equal((await request('/')).headers.get('location'), '/setup')
+  db = await mf.getD1Database('DB')
+})
+
+test('Encrypted setup, verification and live-test contract', async () => {
+  await api('account', 'POST', { account: '123', token: mockToken, secret })
+  const row = await db.prepare("SELECT value FROM settings WHERE key='account'").first()
+  for (const value of [mockToken, secret]) assert.ok(!row.value.includes(value))
+  const state = await api('state')
+  assert.equal(state.account, '123')
+  assert.equal(state.token, undefined)
+  assert.equal((await api('test', 'POST', {})).ok, false)
+  const verify = '/webhook?hub.mode=subscribe&hub.challenge=12345&hub.verify_token='
+  assert.equal((await request(verify + 'wrong')).status, 403)
+  assert.equal(await (await request(verify + state.verify)).text(), '12345')
+  assert.deepEqual(await api('test', 'POST', {}), {
+    ok: true,
+    username: 'demo',
+    type: 'BUSINESS',
+    subscribed: true,
+    verified: true,
+  })
+  assert.equal((await request('/')).status, 200)
+})
+
+test('CRUD, HMAC, media filtering, Turkish match and concurrent deduplication', async () => {
+  const rule = {
+    name: 'Deneme',
+    media_id: '42',
+    keywords: 'işığı görünç, örnek',
+    opening: 'Selam {username}',
+    button: 'Linki Gönder',
+    followup: 'https://example.org',
+  }
+  await api('automations', 'POST', { ...rule, keywords: ',,,' }, 400)
+  const r = await api('automations', 'POST', rule, 201)
+  await api('automations/' + r.id, 'PUT', { ...rule, name: 'Yeni' })
+  assert.equal(await event(comment('1'), 'wrong'), 403)
+  assert.equal(await event(comment('2', '77', 'örnek', '9')), 200)
+  assert.equal(await event({ ...comment('3'), id: '456' }), 200)
+  await Promise.all([event(comment('4')), event(comment('4')), event(comment('5'))])
+  await until(async () => (await api('dashboard')).stats.total === 1)
+  await event(comment(calls[0].recipient.comment_id, '78'))
+  await sleep(150)
+  assert.equal(calls.length, 1)
+  assert.ok(['4', '5'].includes(calls[0].recipient.comment_id))
+  assert.equal(calls[0].message.text, 'Selam ipek')
+  assert.equal(calls[0].message.quick_replies[0].title, 'Linki Gönder')
+})
+
+test('Quick Reply belongs to the recipient, sends once and honors opt-outs', async () => {
+  const payload = calls[0].message.quick_replies[0].payload
+  await event(dm('88', 'Click', payload))
+  await event(dm('77', 'Click', payload))
+  await event(dm('77', 'Click', payload))
+  await until(async () => (await api('dashboard')).stats.total === 2)
+  assert.deepEqual(calls[1], { recipient: { id: '77' }, message: { text: 'https://example.org' } })
+  await event(dm('81', ' durdur '))
+  await event(dm('82', 'Stop'))
+  await until(async () => (await db.prepare('SELECT COUNT(*) AS n FROM opt_outs').first()).n === 2)
+  await event(comment('7', '81'))
+  await event(comment('8', '82'))
+  await event(comment('99', '90'))
+  await until(async () => (await api('dashboard')).logs[0].status === 'error')
+  assert.match((await api('dashboard')).logs[0].error, /Forbidden/)
+  assert.equal(calls.length, 3)
+})
+
+test('MCP negotiation, five tools, single DM, pause, delete, revoke and logout', async () => {
+  assert.equal((await rpc('initialize')).status, 401)
+  key = (await api('key', 'POST', {})).key
+  const init = await (await rpc('initialize', { protocolVersion: '2025-06-18' })).json()
+  assert.equal(init.result.protocolVersion, '2025-06-18')
+  assert.equal(
+    (
+      await request(
+        '/mcp',
+        'POST',
+        { jsonrpc: '2.0', method: 'notifications/initialized' },
+        { Authorization: 'Bearer ' + key },
+      )
+    ).status,
+    202,
+  )
+  assert.equal((await (await rpc('tools/list')).json()).result.tools.length, 5)
+  assert.equal((await tool('list_automations'))[0].name, 'Yeni')
+  assert.deepEqual(await tool('get_stats'), { total: 2, today: 2, active: 1 })
+  assert.equal((await tool('list_recent_logs')).length, 3)
+  const r = await tool('create_automation', { name: 'MCP', opening: 'Hi', keywords: 'hello' })
+  await tool('toggle_automation', { id: r.id, active: false })
+  await event(comment('10', '33', 'Hello'))
+  await sleep(100)
+  assert.equal(calls.length, 3)
+  await api('automations/' + r.id, 'PATCH', { active: true })
+  await event(comment('11', '33', 'HELLO'))
+  await until(async () => (await tool('get_stats')).total === 3)
+  assert.deepEqual(calls[3], { recipient: { comment_id: '11' }, message: { text: 'Hi' } })
+  await api('automations/' + r.id, 'DELETE')
+  assert.equal((await tool('list_automations')).length, 1)
+  await api('key', 'DELETE')
+  assert.equal((await rpc('tools/list')).status, 401)
+  assert.match((await request('/api/logout', 'POST', {})).headers.get('set-cookie'), /Max-Age=0/i)
+})
+
+test('Opting out after the opening DM prevents a pending follow-up', async () => {
+  await event(comment('17', '92'))
+  await until(
+    async () =>
+      (await db.prepare("SELECT status FROM sent_logs WHERE comment_id='17'").first())?.status ===
+      'sent',
+  )
+  const payload = calls.at(-1).message.quick_replies[0].payload
+  const before = calls.length
+  await event(dm('92', 'DURDUR'))
+  await until(async () => !!(await db.prepare("SELECT 1 FROM opt_outs WHERE user_id='92'").first()))
+  await event(dm('92', 'Linki Gönder', payload))
+  await sleep(150)
+  assert.equal(calls.length, before)
+})
+
+test('ChatGPT OAuth requires admin, PKCE and a single-use code tied to the MCP key', async () => {
+  cookie = ''
+  await request('/api/authorize', 'POST', {}).then((r) => assert.equal(r.status, 401))
+  const login = await request('/api/login', 'POST', { password })
+  cookie = login.headers.get('set-cookie').split(';')[0]
+  await api('key', 'POST', {})
+  const redirect_uri = 'https://chatgpt.com/connector_platform_oauth_redirect'
+  const resource = base + '/mcp'
+  const metadata = await (await request('/.well-known/oauth-protected-resource/mcp')).json()
+  assert.equal(metadata.resource, resource)
+  assert.equal(
+    (await request('/oauth/register', 'POST', { redirect_uris: ['https://wrong.test'] })).status,
+    400,
+  )
+  const { client_id } = await (
+    await request('/oauth/register', 'POST', { redirect_uris: [redirect_uri] })
+  ).json()
+  const verifier = randomUUID() + randomUUID()
+  const query = {
+    client_id,
+    redirect_uri,
+    resource,
+    state: 'abc',
+    response_type: 'code',
+    code_challenge_method: 'S256',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+  }
+  const callback = new URL((await api('authorize', 'POST', query)).url)
+  assert.equal(callback.searchParams.get('iss'), base)
+  const exchange = (code_verifier) =>
+    mf.dispatchFetch(base + '/oauth/token', {
+      method: 'POST',
+      body: new URLSearchParams({
+        code_verifier,
+        code: callback.searchParams.get('code'),
+        client_id,
+        redirect_uri,
+        resource,
+        grant_type: 'authorization_code',
+      }).toString(),
+    })
+  assert.equal((await exchange(verifier + 'x')).status, 400)
+  key = (await (await exchange(verifier)).json()).access_token
+  assert.equal((await exchange(verifier)).status, 400)
+  assert.equal((await rpc('tools/list')).status, 200)
+  await api('key', 'POST', {})
+  assert.equal((await rpc('tools/list')).status, 401)
+})
