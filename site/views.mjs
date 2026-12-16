@@ -43,7 +43,7 @@ ${ext(repo, i('github') + 'GitHub' + i('up'), 'gh')}
 </div></header>
 <main>${body}</main>
 <footer><div class="wrap"><div class="row"><a class="brand" href="${home}">${mark}</a><div class="footlinks"><a href="${url(lang, true)}">${t('Gizlilik', 'Privacy')}</a>${ext(repo + '/blob/main/LICENSE', t('MIT lisansı', 'MIT license'))}${ext(repo, 'GitHub')}${ext(sponsors, i('heart') + ' GitHub Sponsors', 'support')}</div></div>
-<div class="fine"><small>${ext('https://aeonavis.com', t('Aeonavis tarafından açık kaynak olarak geliştirildi', 'Open source by Aeonavis'))}</small><small>DropDM · v0.3.0</small></div></div></footer></body></html>`
+<div class="fine"><small>${t('', 'Open source by ')}<strong>${ext('https://github.com/hasanyahsitr', 'Hasan Yahşi')}</strong>${t(' tarafından açık kaynak olarak geliştirildi.', '.')}</small><small>${ext('https://aeonavis.com', 'Aeonavis')} · DropDM v0.3.0</small></div></div></footer></body></html>`
 }
 
 export function landing(lang) {

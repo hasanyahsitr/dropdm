@@ -12,6 +12,8 @@ for (const [path, lang] of [
 ]) {
   const html = read(path + 'index.html')
   assert.ok(html.includes('<html lang="' + lang + '">'))
+  const footer = html.split('<footer>')[1].split('</footer>')[0]
+  assert.ok(footer.includes('Hasan Yahşi') && footer.includes('https://aeonavis.com'))
   assert.doesNotMatch(html, /workers\.dev|(?:EAA|IGA)[\w-]{25,}|ADMIN_PASSWORD\s*=/)
   assert.deepEqual(
     [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]),
