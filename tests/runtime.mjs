@@ -26,6 +26,8 @@ export function start(measure = false) {
       d1Databases: ['DB'],
       outboundService: async (req) => {
         const url = new URL(req.url)
+        if (url.href === 'https://raw.githubusercontent.com/hasanyahsitr/dropdm/main/package.json')
+          return Response.json({ version: '0.4.1' })
         if (url.hostname === 'hook.example') {
           external.hooks.push({
             raw: await req.text(),
@@ -90,6 +92,8 @@ export function start(measure = false) {
         const profile = instagram
           ? '/v22.0/me?fields=id,username,account_type'
           : '/v22.0/123?fields=id,username'
+        if (url.pathname + url.search === profile && external.tokenFailed)
+          return Response.json({ error: { code: 190, message: 'Expired' } }, { status: 400 })
         if (url.pathname + url.search === profile && req.method === 'GET')
           return Response.json(
             instagram
@@ -134,6 +138,12 @@ export function start(measure = false) {
         if (url.pathname === '/v22.0/123/messages' && req.method === 'POST') {
           const data = await req.json()
           calls.push(data)
+          if (data.recipient.comment_id === '99888' && !external.throttled) {
+            external.throttled = true
+            return Response.json({ error: { code: 4, message: 'Rate limited' } }, { status: 429 })
+          }
+          if (data.recipient.comment_id === '99889')
+            return Response.json({ error: { code: 2, message: 'Uncertain' } }, { status: 503 })
           if (['99', '699'].includes(data.recipient.comment_id))
             return Response.json({ error: { message: 'Forbidden', code: 10 } }, { status: 403 })
           return Response.json({ message_id: 'mid.' + calls.length })

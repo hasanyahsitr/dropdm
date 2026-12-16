@@ -6,6 +6,8 @@ import { testConnection, graph, media, describe } from './graph'
 import { contacts, editContact, manual, thread, sheets, insights } from './contacts'
 import { configure, dispatcher, masked, readConfig, testService } from './integrations'
 import { runJobs } from './flows'
+import { meter } from './usage'
+import { health, monitor, restore, recover, checkVersion, periods, cleanup, forget } from './system'
 import type { Env } from './storage'
 import { webhook, bindNext } from './meta'
 import { recentWebhooks } from './webhook-log'
@@ -120,6 +122,7 @@ app.post('/api/account', async (c) => {
   const body = await input(c)
   const account = field(body.account, 40)
   if (!/^\d+$/.test(account)) throw new Invalid()
+  if ((await get(c.env.DB, 'account')) && !(await readAccount(c.env))) throw new Invalid()
   await saveAccount(c.env, { account, token: field(body.token, 4096), secret: field(body.secret, 512) })
   return c.json({ ok: true })
 })
@@ -145,6 +148,27 @@ app.get('/api/media', async (c) => {
   }
 })
 app.get('/api/services', async (c) => c.json(masked(await readConfig(c.env))))
+app.get('/api/system', async (c) => c.json(await health(c.env, hook(c))))
+app.post('/api/system/check', async (c) => c.json(await monitor(c.env)))
+app.get('/api/system/version', async (c) => c.json(await checkVersion()))
+app.post('/api/system/recover', async (c) => {
+  await recover(c.env, (await input(c)).previous)
+  return c.json({ ok: true })
+})
+app.post('/api/system/restore', async (c) => c.json(await restore(c.env.DB, await input(c))))
+app.put('/api/system/retention', async (c) => {
+  const { days, confirm } = await input(c)
+  if (typeof days !== 'number' || !periods.includes(days) || (days && confirm !== true))
+    throw new Invalid()
+  await set(c.env.DB, 'retention', String(days))
+  return c.json({ ok: true })
+})
+app.delete('/api/contacts/:user', async (c) => {
+  const user = c.req.param('user')
+  if ((await input(c)).confirm !== user) throw new Invalid()
+  await forget(c.env.DB, user)
+  return c.json({ ok: true })
+})
 app.put('/api/services', async (c) => c.json(await configure(c.env, await input(c))))
 app.post('/api/services/test', async (c) => {
   const { kind } = await input(c)
@@ -299,22 +323,53 @@ app.get('/webhook', async (c) => {
 app.post('/webhook', webhook)
 app.all('/mcp', mcp)
 export default {
-  fetch: app.fetch,
-  async scheduled(_event: ScheduledController, env: Env) {
-    if (!env.ADMIN_PASSWORD) return
-    await init(env.DB)
-    const url = await get(env.DB, 'verified')
-    if (!url) return
-    const origin = new URL(url).origin
-    await runJobs(env, origin)
-    const db = env.DB
-    if (
-      await db
-        .prepare("SELECT 1 FROM automations WHERE active=1 AND json_extract(options,'$.next')>0 LIMIT 1")
-        .first()
-    ) {
-      const auth = await readAccount(env)
-      if (auth) await bindNext({ db, auth, origin }, await list(db, true))
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    const { measured, flush } = meter(env, true)
+    const pending: Promise<unknown>[] = []
+    try {
+      return await app.fetch(request, measured, {
+        waitUntil: (p: Promise<unknown>) => pending.push(p),
+        passThroughOnException: () => ctx.passThroughOnException(),
+      } as unknown as ExecutionContext)
+    } finally {
+      ctx.waitUntil(
+        (async () => {
+          // Processing a webhook may itself schedule notification deliveries.
+          for (const job of pending) await job.catch(() => console.warn('Background job failed'))
+          await flush()
+        })(),
+      )
     }
   },
+  async scheduled(_event: ScheduledController, env: Env) {
+    if (!env.ADMIN_PASSWORD) return
+    const { measured, flush } = meter(env, false)
+    try {
+      await tick(measured, new Date(_event.scheduledTime).getUTCMinutes())
+    } finally {
+      await flush()
+    }
+  },
+}
+async function tick(env: Env, minute: number) {
+  await init(env.DB)
+  if (minute === 0) await monitor(env).catch(() => console.warn('Health check failed'))
+  if (minute % 5 === 1 && Number(await get(env.DB, 'retention'))) {
+    await cleanup(env.DB)
+    return
+  }
+  const url = await get(env.DB, 'verified')
+  if (!url) return
+  const origin = new URL(url).origin
+  await runJobs(env, origin)
+  const db = env.DB
+  if (
+    minute % 5 === 0 &&
+    (await db
+      .prepare("SELECT 1 FROM automations WHERE active=1 AND json_extract(options,'$.next')>0 LIMIT 1")
+      .first())
+  ) {
+    const auth = await readAccount(env)
+    if (auth) await bindNext({ db, auth, origin }, await list(db, true))
+  }
 }

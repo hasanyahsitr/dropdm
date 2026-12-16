@@ -16,6 +16,7 @@ export type Options = {
   next: number
   replies: string
   fail_open: boolean
+  repeat_hours: number
   gate: string
   retry: string
   alternate: string
@@ -65,7 +66,13 @@ type Row = Omit<Rule, 'options'> & { options: string }
 export function decode(row: Row): Rule {
   return {
     ...row,
-    options: { trigger: 'comment', exclude: '', fail_open: true, ...JSON.parse(row.options) },
+    options: {
+      trigger: 'comment',
+      exclude: '',
+      fail_open: true,
+      repeat_hours: 0,
+      ...JSON.parse(row.options),
+    },
   }
 }
 export async function list(db: D1Database, active = false) {
@@ -83,6 +90,8 @@ const minutes = (value: unknown) => {
 function options(value: unknown, two: boolean): Options {
   const v = (value ?? {}) as Record<string, unknown>
   if (v.fail_open !== undefined && typeof v.fail_open !== 'boolean') throw new Invalid()
+  const hours = v.repeat_hours ?? 0
+  if (typeof hours !== 'number' || ![0, 1, 6, 12, 24, 72, 168, 720].includes(hours)) throw new Invalid()
   const trigger = (v.trigger ?? 'comment') as Options['trigger']
   if (!triggers.includes(trigger)) throw new Invalid()
   const str = (name: string, max = 1000) => field(v[name], max, true)
@@ -100,6 +109,7 @@ function options(value: unknown, two: boolean): Options {
     tag: str('tag', 60),
     track: v.track === true,
     fail_open: v.fail_open !== false,
+    repeat_hours: hours,
     gate: two ? str('gate') : '',
     retry: str('retry', 20) || (lang === 'tr' ? 'Tekrar kontrol et' : 'Check again'),
     choice: two ? str('choice', 20) : '',
@@ -118,7 +128,7 @@ function options(value: unknown, two: boolean): Options {
     throw new Invalid()
   return o
 }
-export async function save(db: D1Database, input: Record<string, unknown>, id?: number) {
+export async function prepareRule(db: D1Database, input: Record<string, unknown>, id?: number) {
   const button = field(input.button, 20, true)
   const followup = field(input.followup, 1000, true)
   const config = options(input.options, !!button)
@@ -174,7 +184,10 @@ export async function save(db: D1Database, input: Record<string, unknown>, id?: 
             'INSERT INTO automations(name,media_id,keywords,opening,button,followup,active,options) VALUES(?,?,?,?,?,?,?,?) RETURNING *',
           )
           .bind(...values)
-  const row = await query.first<Row>()
+  return query
+}
+export async function save(db: D1Database, input: Record<string, unknown>, id?: number) {
+  const row = await (await prepareRule(db, input, id)).first<Row>()
   return row ? decode(row) : null
 }
 export async function toggle(db: D1Database, id: unknown, active: unknown) {

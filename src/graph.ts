@@ -11,6 +11,14 @@ type Media = {
 }
 
 class MetaError extends Error {}
+class Throttled extends MetaError {
+  constructor(
+    message: string,
+    readonly delay: number,
+  ) {
+    super(message)
+  }
+}
 export const describe = (error: unknown) =>
   error instanceof MetaError ? error.message : 'Meta connection failed'
 const usesInstagramGraph = (auth: Account) => auth.token.startsWith('IGA')
@@ -44,7 +52,12 @@ export async function graph(auth: Account, path: string, body?: unknown, trace?:
     const msg = (data.error?.message || res.statusText)
       .replaceAll(auth.token, '***')
       .replaceAll(auth.secret, '***')
-    throw new MetaError(('Meta ' + (data.error?.code || res.status) + ' · ' + msg).slice(0, 300))
+    const detail = ('Meta ' + (data.error?.code || res.status) + ' · ' + msg).slice(0, 300)
+    // Never replay an ambiguous POST (timeout, 5xx or missing message id).
+    const delay = Number(res.headers.get('Retry-After') ?? 1)
+    if (res.status === 429 && data.error && !data.message_id && delay >= 0 && delay <= 2)
+      throw new Throttled(detail, Math.max(1, delay))
+    throw new MetaError(detail)
   }
   return data
 }
@@ -106,11 +119,19 @@ export async function transmit(
   text: string,
   buttons: { title: string; payload: string }[] = [],
   trace?: Detail,
+  canRetry?: () => Promise<boolean>,
 ) {
   const message = buttons.length
     ? { text, quick_replies: buttons.map((b) => ({ content_type: 'text', ...b })) }
     : { text }
-  const response = await graph(auth, auth.account + '/messages', { recipient, message }, trace)
+  const send = () => graph(auth, auth.account + '/messages', { recipient, message }, trace)
+  const response = await send().catch(async (error) => {
+    if (!(error instanceof Throttled) || !canRetry) throw error
+    await new Promise((resolve) => setTimeout(resolve, error.delay * 1000))
+    if (!(await canRetry())) throw new MetaError('Retry cancelled')
+    if (trace) trace.retried = true
+    return send()
+  })
   if (!response.message_id) throw new MetaError('Missing message_id')
   return response.message_id
 }

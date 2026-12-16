@@ -25,8 +25,9 @@ type Flow = Log & {
   destination: string
   link_key: string
 }
-const view = `SELECT l.*,j.stage,j.branch,j.config,j.expires,j.visited,j.destination,j.link_key
-  FROM sent_logs l JOIN journeys j ON j.opening=l.id JOIN automations a ON a.id=l.automation_id
+const view = `SELECT l.id,l.recipient AS user_id,l.automation_id,l.automation_name,l.username,l.comment_id,l.payload,l.followup,
+  j.stage,j.branch,j.config,j.expires,j.visited,j.destination,j.link_key
+  FROM deliveries l JOIN journeys j ON j.opening=l.id JOIN automations a ON a.id=l.automation_id
   WHERE l.step=1 AND l.status='sent' AND a.active=1 AND j.account=?`
 const render = (s: string, l: Log) => s.replaceAll('{username}', () => l.username)
 const errorNote = async (db: D1Database, id: number, err: unknown) =>
@@ -63,6 +64,7 @@ async function deliver(
   buttons: { title: string; payload: string }[],
   trace: Detail,
   comment = false,
+  expires = 0,
 ) {
   trace.log = l.id
   trace.rule = l.automation_id
@@ -76,6 +78,7 @@ async function deliver(
         text,
         buttons,
         trace,
+        async () => (!expires || expires > now()) && (await allowed(ctx.db, l)),
       )
   } catch (e) {
     error = describe(e)
@@ -98,6 +101,7 @@ export async function startFlow(
   comment: boolean,
   trace: Detail,
   incoming: string,
+  expires = 0,
 ) {
   const { db, auth } = ctx,
     o = rule.options
@@ -107,20 +111,34 @@ export async function startFlow(
   const row = await db
     .prepare(
       `INSERT OR IGNORE INTO sent_logs(automation_id,automation_name,comment_id,user_id,username,step,payload,followup)
-    SELECT ?,?,?,?,?,1,?,? WHERE NOT EXISTS(SELECT 1 FROM opt_outs WHERE user_id=?) RETURNING *`,
+    SELECT ?,?,?,CASE WHEN EXISTS (SELECT 1 FROM sent_logs WHERE user_id=? AND automation_id=? AND step=1)
+      THEN ?||':'||? ELSE ? END,?,1,?,?
+    WHERE NOT EXISTS(SELECT 1 FROM opt_outs WHERE user_id=?)
+    AND NOT EXISTS(SELECT 1 FROM deliveries WHERE recipient=? AND automation_id=? AND step=1
+      AND (status='pending' OR (status='sent' AND (?=0 OR created_at>unixepoch()-?))))
+    RETURNING *`,
     )
     .bind(
       rule.id,
       rule.name,
       source,
       user,
+      rule.id,
+      user,
+      source,
+      user,
       username,
       rule.button ? 'odm_' + random() : null,
       rule.followup,
       user,
+      user,
+      rule.id,
+      o.repeat_hours,
+      o.repeat_hours * 3600,
     )
     .first<Log>()
   if (!row) return 'duplicate'
+  row.user_id = user
   const event = {
     user_id: user,
     username,
@@ -142,7 +160,7 @@ export async function startFlow(
   )
   const buttons = rule.button ? [{ title: rule.button, payload: row.payload }] : []
   if (o.choice) buttons.push({ title: o.choice, payload: row.payload + '_b' })
-  const result = await deliver(ctx, row, text, buttons, trace, comment)
+  const result = await deliver(ctx, row, text, buttons, trace, comment, expires)
   if (result !== 'sent') return result
   const added = await touch(db, user, username, 0, o.tag)
   if (added) ctx.services?.emit('tag.added', { ...event, tag: o.tag })
@@ -182,7 +200,8 @@ async function finalMessage(ctx: Session, l: Flow, trace: Detail) {
     .first<Log>()
   if (!row) return 'no_reply'
   const text = await tracked(ctx, l.id, render(l.branch === 2 ? o.answer : l.followup, l), o.track)
-  const result = await deliver(ctx, row, text, [], trace)
+  row.user_id = l.user_id
+  const result = await deliver(ctx, row, text, [], trace, false, l.expires)
   await db
     .prepare(
       `UPDATE journeys SET stage=CASE WHEN ?='sent' AND ?<>'' AND destination IS NOT NULL AND visited IS NULL THEN 'reminder' ELSE ? END,
@@ -232,7 +251,7 @@ async function advance(ctx: Session, l: Flow, trace: Detail) {
     await db.batch([
       db
         .prepare(
-          "UPDATE journeys SET stage='cancelled' WHERE stage='email' AND opening IN (SELECT id FROM sent_logs WHERE user_id=?)",
+          "UPDATE journeys SET stage='cancelled' WHERE stage='email' AND opening IN (SELECT id FROM deliveries WHERE recipient=?)",
         )
         .bind(l.user_id),
       db.prepare("UPDATE journeys SET stage='email' WHERE opening=?").bind(l.id),
@@ -270,7 +289,7 @@ export async function continueFlow(
     await db
       .prepare(
         `INSERT OR IGNORE INTO journeys(opening,account,config)
-      SELECT id,?,'{}' FROM sent_logs WHERE user_id=? AND payload=? AND step=1 AND status='sent'`,
+      SELECT id,?,'{}' FROM deliveries WHERE recipient=? AND payload=? AND step=1 AND status='sent'`,
       )
       .bind(auth.account, user, key)
       .run()
@@ -279,8 +298,8 @@ export async function continueFlow(
     .prepare(
       view +
         (payload
-          ? ' AND l.user_id=? AND l.payload=?'
-          : " AND l.user_id=? AND j.stage='email' AND j.expires>unixepoch() ORDER BY l.id DESC LIMIT 1"),
+          ? ' AND l.recipient=? AND l.payload=?'
+          : " AND l.recipient=? AND j.stage='email' AND j.expires>unixepoch() ORDER BY l.id DESC LIMIT 1"),
     )
     .bind(auth.account, user, ...(payload ? [key] : []))
     .first<Flow>()

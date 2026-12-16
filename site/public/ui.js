@@ -36,7 +36,7 @@ if ($('#capacity')) {
     $('#taps-value').textContent = pct(taps)
     const first = comments * match / 100
     const second = first * taps / 100
-    const writes = Math.ceil(4 * (comments - first) + 22 * (first - second) + 47 * second)
+    const writes = Math.ceil(5 * (comments - first) + 24 * (first - second) + 51 * second)
     const daily = num(first + second)
     const flows = num(Math.round(first * 30))
     $('#dm-count').textContent = num(Math.round((first + second) * 30)) + ' DM'

@@ -31,23 +31,30 @@ Search automations by name, keyword or media ID. The editor previews the opening
 
 [Grok Build MCP and client guides](docs/MCP.md)
 
-## Quick start with v0.3.0
+## v0.4.0 · System health
+
+- [Upgrade an existing deployment](docs/UPGRADE.md) · [Estimate free usage](https://dropdm.aeonavis.io/en/#capacity)
+- Each rule can accept new events after 1, 6, 12, 24, 72, 168 or 720 hours with `repeat_hours`. Zero keeps once per contact. The same comment stays blocked. A failed first send no longer blocks a fresh event.
+- System health shows installation-level quota estimates, scheduled jobs and signed events. Hourly profile checks cannot verify delivery. Telegram connectivity and 80% usage alerts are opt-in.
+- Download encrypted rules using a separate password. Imports create paused copies. Use D1 Time Travel for full recovery. Optional retention is off by default. Erasure removes history, deduplication and tracking links but retains STOP records.
+
+## Quick start
 
 1. After setup, select **Automations → TESTDM**, review the target and save. Comment TESTDM from another eligible account. The first test needs no MCP or AI account.
 2. Try **Price inquiry** or **Appointments**. Add optional buttons, consent-based email collection, inbox handoff or tracked links.
 3. **Settings · Integrations** starts disabled. Save each card separately. Tests use saved values. Blank secret fields retain existing credentials.
 
-- **Outgoing webhook** sends background HTTPS POST requests to n8n, Make or Zapier. Select `automation.triggered`, `button.clicked`, `email.collected` or `tag.added` (new matching hot tags). JSON includes `id`, `timestamp`, `event`, `user_id`, `username`, `automation_id`, `automation_name`, `message` and optionally `email` or `tag`. Tests use `test`. Verify `X-DropDM-Signature` against `sha256=` followed by lowercase HMAC-SHA256 hex over the exact body. Deduplicate by event ID. No automatic retries.
+- **Outgoing webhook** sends background HTTPS POST requests to n8n, Make or Zapier. Select `automation.triggered`, `button.clicked`, `email.collected` or `tag.added` (new matching hot tags). JSON includes `id`, `timestamp`, `event`, `user_id`, `username`, `automation_id`, `automation_name`, `message` and optionally `email` or `tag`. Tests use `test`. Verify `X-DropDM-Signature` against `sha256=` followed by lowercase HMAC-SHA256 hex over the exact body. Deduplicate by event ID. Webhooks retry once with the same event ID on short 429 or 5xx responses.
 - **Telegram** uses a BotFather token and a chat ID. Start the bot before testing. Notify on collected email, keywords or new tags. Explain data transfers to your contacts.
 - **BYOK** accepts a Gemini, OpenAI, Anthropic Claude or xAI Grok API key, model ID and public FAQ. Only unmatched, eligible text DMs go to your provider with the FAQ. Limit one request per person per minute within 24 hours. Configure a default reply for failures. STOP, paused contacts and ongoing flows take priority. Providers may charge.
 - **Upgrades** require the original D1 binding, salt and admin password. Migrations run on first access. Update the Meta callback and MCP clients when changing Worker URLs. Keep one scheduler active. Existing encrypted settings need the original password. A fresh installation uses its own D1.
 
 ## Dashboard features
 
-- **Automations** supports post and Reel comments, live comments, DM keywords and fallback, story replies and mentions, conversation starters, referral links and ads. Each user gets one opening per rule. DM keyword matches take precedence over fallback.
+- **Automations** supports post and Reel comments, live comments, DM keywords and fallback, story replies and mentions, conversation starters, referral links and ads. Each user gets one opening per rule by default. DM keyword matches take precedence over fallback.
 - Pick from the latest ten posts, enter a media ID or bind to the next post. The next-post check looks for the first new item among the latest ten on comments and every five minutes. Match any text or exclude comma-separated terms.
 - Add a second opening for a randomized 50/50 A/B test. Add up to five lines for a public reply. One line is picked at random only after Meta accepts the opening DM.
-- Branch on up to two Quick Replies. Optional follow checks allow one invitation and one retry. An unavailable status continues by default. Disable fail_open for strict checks. Specify why you collect email so recipients can consent or type SKIP. Delays and one non-click reminder require interaction and expire after 24 hours. A five-minute cron drains up to three jobs per run, so busy queues can delay delivery.
+- Branch on up to two Quick Replies. Optional follow checks allow one invitation and one retry. An unavailable status continues by default. Disable fail_open for strict checks. Specify why you collect email so recipients can consent or type SKIP. Delays and one non-click reminder require interaction and expire after 24 hours. A one-minute cron drains up to three jobs per run. Cleanup and busy queues can delay delivery.
 - Optional tracking redirects the first HTTPS link of the final message. CTR counts unique visited links over tracked deliveries. Known preview bots are filtered, but visits do not prove human engagement. Cards separate opening DMs, Quick Replies, clicks and public replies. Global totals count opening and second DMs.
 - **Inbox** keeps the latest 50 incoming texts and DropDM messages per person starting at upgrade. Content, email, tags and custom fields are stored in D1. Save a per-contact pause for human takeover. Manual replies require an open 24-hour window. STOP and DURDUR override delivery. Optional [Google Sheets export](docs/Sheets.md) requires confirmation.
 - **Meta tools** requires the corresponding [webhook fields](https://developers.facebook.com/documentation/instagram-platform/webhooks/fields) in your Meta app. Enable `live_comments`, `messaging_postbacks` and `messaging_referral` before subscribing. Publishing one to four active starters replaces existing questions. Ad triggers depend on an incoming `ad_id`. Availability varies by login type and permissions.
@@ -73,10 +80,10 @@ Comment from another account and select **Message history → Refresh**. Expand 
 ## How it works
 
 - `src/index.ts` serves the Hono API and the single-page dashboard in `src/ui/`. Alpine.js and Tailwind load from a pinned CDN with integrity checks. The browser needs network access. Admin cookies are signed, HttpOnly, SameSite=Strict and expire after 12 hours.
-- `src/storage.ts` initializes [schema.sql](schema.sql). D1 stores the three Meta fields as an AES-GCM ciphertext with a random IV and an HKDF key derived from the admin secret and a random installation salt. Changing the password requires re-entering all three fields. Rotate MCP access separately. The verify token, rules, usernames, IDs, delivery history and opt-outs are stored in D1. Restrict database access and decide how long to retain this data.
+- `src/storage.ts` initializes [schema.sql](schema.sql). D1 stores the three Meta fields as an AES-GCM ciphertext with a random IV and an HKDF key derived from the admin secret and a random installation salt. After changing the password, use the previous password in System health to re-encrypt settings. Rotate MCP access separately. The verify token, rules, usernames, IDs, delivery history and opt-outs are stored in D1. Restrict database access and decide how long to retain this data.
 - `src/meta.ts` verifies HMAC-SHA256 over the raw webhook body. It processes signed events with `waitUntil` and uses the [Instagram API](https://developers.facebook.com/docs/instagram-platform/) with Graph API v22.0. After trimming surrounding whitespace, DropDM routes `IGA` tokens to `graph.instagram.com` and checks `/me?fields=id,username,account_type`. All other tokens, including `EAA`, use `graph.facebook.com` and `/{account}?fields=id,username`. Both routes use `/{account}/messages` for private replies and follow-ups. Turkish-aware substring matching gives media-specific rules priority, then the oldest matching active rule wins.
-- D1 reserves each step before sending. A comment and a user/rule pair can each trigger it once. Quick Replies are bound to the sender. Pausing or deleting a rule blocks pending follow-ups. A standalone `STOP` or `DURDUR` DM permanently suppresses future automation for that sender. Deleting a rule preserves delivery history.
-- This MVP has no durable delivery queue. Failed or uncertain sends remain in the logs and are not retried automatically. Large batches can hit Worker limits. Review Meta's [messaging rules](https://developers.facebook.com/docs/messenger-platform/send-messages/) and check the two-step format with your live account. If Meta rejects it, use the single-message option.
+- D1 reserves each step before sending. Each comment can trigger it once. Quick Replies are bound to the sender. Pausing or deleting a rule blocks pending follow-ups. A standalone `STOP` or `DURDUR` DM permanently suppresses future automation for that sender. Deleting a rule preserves delivery history.
+- This MVP has no durable delivery queue. Only explicit 429 rejections with a wait up to two seconds retry once for opening and final DMs. Ambiguous sends do not retry. Large batches can hit Worker limits. Review Meta's [messaging rules](https://developers.facebook.com/docs/messenger-platform/send-messages/) and check the two-step format with your live account. If Meta rejects it, use the single-message option.
 
 ## Connect AI
 

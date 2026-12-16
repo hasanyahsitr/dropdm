@@ -6,7 +6,14 @@ import { get, set, hmac, random, seal, unseal, type Env } from './storage'
 const events = ['automation.triggered', 'button.clicked', 'email.collected', 'tag.added'] as const
 export type EventName = (typeof events)[number]
 type Hook = { enabled: boolean; url: string; secret: string; events: EventName[]; hot: string }
-type Telegram = { enabled: boolean; token: string; chat: string; emails: boolean; filters: string }
+type Telegram = {
+  enabled: boolean
+  token: string
+  chat: string
+  emails: boolean
+  filters: string
+  alerts?: boolean
+}
 export type AI = {
   enabled: boolean
   provider: 'gemini' | 'openai' | 'claude' | 'grok'
@@ -70,10 +77,10 @@ export async function configure(env: Env, body: Record<string, unknown>) {
     if (
       (token && !/^\d+:[A-Za-z0-9_-]+$/.test(token)) ||
       (chat && !/^(-?\d+|@[\w]{5,})$/.test(chat)) ||
-      (enabled && (!token || !chat || (!filters && !emails)))
+      (enabled && (!token || !chat || (!filters && !emails && body.alerts !== true)))
     )
       throw new Invalid()
-    cfg.telegram = { enabled, token, chat, emails, filters }
+    cfg.telegram = { enabled, token, chat, emails, filters, alerts: body.alerts === true }
   } else if (body.kind === 'ai') {
     const provider = body.provider,
       key = str('key', 512) || (provider === cfg.ai.provider ? cfg.ai.key : '')
@@ -91,7 +98,7 @@ export async function configure(env: Env, body: Record<string, unknown>) {
   return masked(cfg)
 }
 
-async function post(url: string, body: string, extra: Record<string, string> = {}) {
+async function post(url: string, body: string, extra: Record<string, string> = {}, retryHook = false) {
   const res = await fetch(url, {
     method: 'POST',
     redirect: 'manual',
@@ -99,6 +106,13 @@ async function post(url: string, body: string, extra: Record<string, string> = {
     headers: { 'Content-Type': 'application/json', ...extra },
     body,
   })
+  if (retryHook && (res.status === 429 || res.status >= 500)) {
+    const delay = Number(res.headers.get('Retry-After') ?? 1)
+    if (delay >= 0 && delay <= 2) {
+      await new Promise((resolve) => setTimeout(resolve, Math.max(1, delay) * 1000))
+      return post(url, body, extra, false)
+    }
+  }
   if (!res.ok) throw new Error('delivery')
   return res
 }
@@ -106,9 +120,9 @@ async function sendHook(h: Hook, payload: object) {
   const body = JSON.stringify({ id: random(), timestamp: new Date().toISOString(), ...payload })
   const headers: Record<string, string> = {}
   if (h.secret) headers['X-DropDM-Signature'] = 'sha256=' + (await hmac(h.secret, body))
-  await post(h.url, body, headers)
+  await post(h.url, body, headers, true)
 }
-async function telegram(t: Telegram, text: string) {
+export async function telegram(t: Telegram, text: string) {
   const res = await post(
     'https://api.telegram.org/bot' + t.token + '/sendMessage',
     JSON.stringify({

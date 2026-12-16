@@ -118,7 +118,7 @@ async function reply(ctx: Session, e: Event, trace: Detail) {
       db.prepare('INSERT OR IGNORE INTO opt_outs(user_id) VALUES(?)').bind(user),
       db
         .prepare(
-          "UPDATE journeys SET stage='cancelled',due=NULL WHERE opening IN(SELECT id FROM sent_logs WHERE user_id=?) AND (due IS NOT NULL OR stage IN ('email','retry'))",
+          "UPDATE journeys SET stage='cancelled',due=NULL WHERE opening IN(SELECT id FROM deliveries WHERE recipient=?) AND (due IS NOT NULL OR stage IN ('email','retry'))",
         )
         .bind(user),
     ])
@@ -194,7 +194,7 @@ async function reply(ctx: Session, e: Event, trace: Detail) {
     rule = standard
   }
   if (!rule) return 'ignored'
-  return startFlow(ctx, rule, user, name || '', source, false, trace, text)
+  return startFlow(ctx, rule, user, name || '', source, false, trace, text, instant + 86400)
 }
 
 async function processEntries(ctx: Session, entries: Entry[], id: number | null) {

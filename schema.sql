@@ -99,3 +99,17 @@ CREATE TABLE IF NOT EXISTS login_limits (
 
 -- Reserve at most one AI request per contact per minute, including failures.
 CREATE TABLE IF NOT EXISTS ai_limits (user_id TEXT PRIMARY KEY, last_request INTEGER NOT NULL);
+
+-- v0.4: retain both v0.1 unique constraints and the original foreign keys.
+-- A repeat uses a namespaced reservation key. Only recipient is sent to Meta.
+CREATE VIEW IF NOT EXISTS deliveries AS
+SELECT *, substr(user_id,1,instr(user_id||':',':')-1) AS recipient FROM sent_logs;
+CREATE INDEX IF NOT EXISTS deliveries_person
+ON sent_logs(substr(user_id,1,instr(user_id||':',':')-1),automation_id,step,created_at);
+CREATE TABLE IF NOT EXISTS daily_usage (
+  day TEXT PRIMARY KEY,
+  requests INTEGER NOT NULL,
+  reads INTEGER NOT NULL,
+  writes INTEGER NOT NULL,
+  bytes INTEGER NOT NULL
+);

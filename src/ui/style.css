@@ -2363,3 +2363,21 @@ summary {
   border: 1px solid var(--line);
   border-radius: 12px;
 }
+.maintenance .panel { align-items: stretch; text-align: left }
+.maintenance progress::-webkit-progress-bar { background: var(--track); border-radius: 8px }
+.maintenance progress::-webkit-progress-value { background: var(--accent); border-radius: 8px }
+.maintenance progress.high::-webkit-progress-value { background: var(--orange) }
+.maintenance progress {
+  appearance: none;
+  border: none;
+  border-radius: 8px;
+  background: var(--track);
+  width: 100%;
+  height: 9px;
+  accent-color: var(--accent);
+}
+.maintenance progress.high { accent-color: var(--orange) }
+.maintenance .panel { overflow-wrap: anywhere }
+.maintenance input[hidden] { display: none }
+.maintenance small { color: var(--muted) }
+.maintenance .link { text-align: left }

@@ -91,7 +91,7 @@ export async function editContact(db: D1Database, user: string, data: Record<str
       .bind(field(data.tags, 500, true), fields, Number(data.paused), user),
     db
       .prepare(
-        "UPDATE journeys SET stage='cancelled',due=NULL WHERE ?=1 AND opening IN(SELECT id FROM sent_logs WHERE user_id=?) AND due IS NOT NULL",
+        "UPDATE journeys SET stage='cancelled',due=NULL WHERE ?=1 AND opening IN(SELECT id FROM deliveries WHERE recipient=?) AND due IS NOT NULL",
       )
       .bind(Number(data.paused), user),
   ])

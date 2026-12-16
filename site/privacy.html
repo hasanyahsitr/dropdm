@@ -24,7 +24,7 @@
   <p>
     Gelen kutusunda kişi başına en son 50 ileti ve tanılama bölümünde son 20 webhook kaydı tutulur. Kişi
     kartları, izinler, gönderim kayıtları, tıklamalar ve ret tercihleri işletmeci silene kadar kalabilir.
-    Harici hizmetlere aktarılan kayıtlar ayrıca yönetilir.
+    İsteğe bağlı olarak etkin olmayan kişi kayıtları 30, 90, 180 veya 365 gün sonra silinir. Duraklatılan kişiler otomatik silme kapsamı dışındadır. STOP tercihleri yeni mesajları engellemek için korunur. Harici kopyalar ve Cloudflare yedekleri ayrı yönetilir.
   </p>
   <h3>Mesajları durdurma ve veri silme</h3>
   <p>
@@ -64,7 +64,7 @@
   <p>
     The inbox retains the latest 50 messages per person. Diagnostics retain the latest 20 webhook
     receipts. Contact records, consent, delivery history, clicks and opt-outs may remain until the
-    operator removes them. Copies sent to external providers are managed separately.
+    operator removes them. Optional cleanup removes inactive contacts after 30, 90, 180 or 365 days. Paused contacts are exempt. STOP entries remain to suppress further messages. External copies and Cloudflare backups are managed separately.
   </p>
   <h3>Opt-out and deletion</h3>
   <p>

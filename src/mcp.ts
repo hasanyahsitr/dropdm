@@ -28,6 +28,11 @@ const fields = {
     replies: string,
     gate: string,
     fail_open: flag,
+    repeat_hours: {
+      type: 'integer',
+      enum: [0, 1, 6, 12, 24, 72, 168, 720],
+      description: 'Hours before a new event can trigger again. 0 = once.',
+    },
     retry: string,
     choice: string,
     answer: string,
@@ -157,7 +162,7 @@ export async function mcp(c: Context<App>) {
           ? params.protocolVersion
           : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'dropdm', version: '0.3.0' },
+        serverInfo: { name: 'dropdm', version: '0.4.0' },
       })
     case 'ping':
       return result({})

@@ -8,6 +8,7 @@ export type Detail = {
   log?: number
   graph?: 'instagram' | 'facebook'
   metaStatus?: number
+  retried?: boolean
   code?: number
   subcode?: number
 }

@@ -34,12 +34,12 @@ export function capacity(t, ext) {
   )}</p>
   <details><summary>${t('Nasıl hesapladık?', 'How did we estimate this?')}<b>+</b></summary>
   <p>${t(
-    'DropDM v0.3.0’ı iki aktif kuralla, küçük bir yerel D1 veritabanında, her senaryoda 10 yeni kullanıcıyla ölçtük. Meta yanıtlarını simüle ettik. Yorum başına bir webhook varsaydık. Eşleşmeyen yorum ortalama 4, tek DM 22, düğme ve ikinci DM dahil tamamlanan akış toplam 47 satır yazdı. Günlük değerleri 30 ile çarptık.',
-    'We tested DropDM v0.3.0 with two active rules, a small local D1 database, 10 new users per scenario and simulated Meta responses. We assumed one webhook per comment. An unmatched comment averaged 4 row writes, a single DM 22 and a completed two-DM flow including a tap 47 in total. We multiplied daily volumes by 30.',
+    'DropDM v0.4.0’ı iki aktif kuralla, küçük bir yerel D1 veritabanında, her senaryoda 10 yeni kullanıcıyla ölçtük. Meta yanıtlarını simüle ettik. Yorum başına bir webhook varsaydık. Eşleşmeyen yorum ortalama 5, tek DM 24, düğme ve ikinci DM dahil tamamlanan akış toplam 51 satır yazdı. Günlük değerleri 30 ile çarptık.',
+    'We tested DropDM v0.4.0 with two active rules, a small local D1 database, 10 new users per scenario and simulated Meta responses. We assumed one webhook per comment. An unmatched comment averaged 5 row writes, a single DM 24 and a completed two-DM flow including a tap 51 in total. We multiplied daily volumes by 30.',
   )}</p>
   <p>${t(
-    'Yazma kotasının yarısını ayırdığın örnekte, başka yorum yoksa günde yaklaşık 2.270 tek mesajlı veya 1.060 çift mesajlı akış planlayabilirsin. Bu payı örnek olarak seçtik. Gerçek kapasiteyi panel okumaları, ek webhook’lar, diğer projeler, yoğun saatler ve veritabanı boyutu düşürebilir. Gecikmeli işler ve hatırlatmalar ayrıca beş dakikada en fazla üç adet işlenir. Gerçek tüketimi Cloudflare panelinden izle.',
-    'With half the write quota allocated and no other comments, that is roughly 2,270 single-DM or 1,060 two-DM flows per day. This allocation is illustrative. Dashboard reads, extra webhooks, other projects, peak traffic and database size can lower capacity. Delayed jobs and reminders are separately limited to three every five minutes. Check actual usage in Cloudflare.',
+    'Yazma kotasının yarısını ayırdığın örnekte, başka yorum yoksa günde yaklaşık 2.080 tek mesajlı veya 980 çift mesajlı akış planlayabilirsin. Bu payı örnek olarak seçtik. Gerçek kapasiteyi panel okumaları, ek webhook’lar, diğer projeler, yoğun saatler ve veritabanı boyutu düşürebilir. Gecikmeli işler ve hatırlatmalar ayrıca dakikada en fazla üç adet işlenir. Bakım sırasında gecikebilir. Dakikalık sayaç kaydı günde yaklaşık 1.440 ek yazma kullanır. Gerçek tüketimi Cloudflare panelinden izle.',
+    'With half the write quota allocated and no other comments, that is roughly 2,080 single-DM or 980 two-DM flows per day. This allocation is illustrative. Dashboard reads, extra webhooks, other projects, peak traffic and database size can lower capacity. Delayed jobs and reminders are separately limited to three per minute, subject to maintenance. The per-minute counter adds about 1,440 daily writes. Check actual usage in Cloudflare.',
   )}</p></details>
   <div class="sources">
     ${ext('https://developers.cloudflare.com/workers/platform/limits/', 'Workers Free')}

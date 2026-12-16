@@ -86,6 +86,84 @@ test('Fresh D1, panel, login and origin protection', async () => {
   db = await mf.getD1Database('DB')
 })
 
+test('v0.3 in-place upgrade, old password recovery and repeat-safe migration', async () => {
+  const legacy = start()
+  try {
+    const d = await legacy.getD1Database('DB')
+    const schema = (await import('node:fs')).readFileSync('schema.sql', 'utf8').split('-- v0.4:')[0]
+    const statements = schema
+      .replace(/^--.*$/gm, '')
+      .split(';')
+      .map((q) => q.trim())
+      .filter(Boolean)
+    await d.batch(statements.map((q) => d.prepare(q)))
+    const salt = randomUUID(),
+      previous = randomUUID()
+    const enc = new TextEncoder()
+    const baseKey = await crypto.subtle.importKey('raw', enc.encode(previous), 'HKDF', false, [
+      'deriveKey',
+    ])
+    const key = await crypto.subtle.deriveKey(
+      { name: 'HKDF', hash: 'SHA-256', salt: enc.encode(salt), info: enc.encode('opendm:account:v1') },
+      baseKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt'],
+    )
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const sealed = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      key,
+      enc.encode(JSON.stringify({ account: '123', secret, token: facebookToken })),
+    )
+    const ciphertext = Buffer.concat([iv, Buffer.from(sealed)]).toString('base64')
+    await d.batch([
+      d
+        .prepare("INSERT INTO settings VALUES('account',?),('salt',?),('verify_token','unchanged')")
+        .bind(ciphertext, salt),
+      d.prepare("INSERT INTO automations(name,keywords,opening,active) VALUES('old','price','hello',0)"),
+      d.prepare(
+        "INSERT INTO sent_logs(automation_id,automation_name,comment_id,user_id,username,step,status) VALUES(1,'old','22','44','demo',1,'sent')",
+      ),
+      d.prepare("INSERT INTO journeys(opening,account,config) VALUES(1,'123','{}')"),
+    ])
+    const login = await legacy.dispatchFetch(base + '/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    })
+    const headers = {
+      cookie: login.headers.get('set-cookie').split(';')[0],
+      'Content-Type': 'application/json',
+    }
+    const read = async (p) => (await legacy.dispatchFetch(base + '/api/' + p, { headers })).json()
+    assert.equal((await read('system')).locked, true)
+    assert.equal(
+      await d.prepare("SELECT value FROM settings WHERE key='account'").first('value'),
+      ciphertext,
+    )
+    assert.equal(
+      (
+        await legacy.dispatchFetch(base + '/api/system/recover', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ previous }),
+        })
+      ).status,
+      200,
+    )
+    assert.equal((await read('state')).account, '123')
+    assert.equal((await read('state')).verify, 'unchanged')
+    const info = await read('dashboard')
+    assert.equal(info.rules[0].active, 0)
+    assert.equal(info.stats.total, 1)
+    assert.equal(await d.prepare('SELECT recipient FROM deliveries WHERE id=1').first('recipient'), '44')
+    assert.equal(await d.prepare('SELECT account FROM journeys WHERE opening=1').first('account'), '123')
+  } finally {
+    await legacy.dispose()
+  }
+})
+
 test('Encrypted setup, verification and live-test contract', async () => {
   await api('account', 'POST', { account: '123', token: '  \t' + mockToken + '\n ', secret })
   const row = await db.prepare("SELECT value FROM settings WHERE key='account'").first()
@@ -816,3 +894,109 @@ for (const [provider, path, user, answer] of [
       assert.equal(sent.body.store, false)
     }
   })
+
+test('v0.4 repeat reservations, failed first delivery, Quick Reply and STOP', async () => {
+  await api('account', 'POST', { account: '123', secret, token: facebookToken })
+  const rule = await create(
+    { trigger: 'comment', repeat_hours: 24 },
+    { ...twoStep, keywords: 'rpt-test' },
+  )
+  const send = (id) => emit(comment(id, '98987', 'rpt-test'))
+  assert.equal(await send('99889'), 'send_error')
+  assert.equal(calls.filter((c) => c.recipient.comment_id === '99889').length, 1)
+  assert.equal(await send('99889'), 'duplicate')
+  assert.equal(await send('99888'), 'sent')
+  assert.equal(calls.filter((c) => c.recipient.comment_id === '99888').length, 2)
+  assert.equal(await send('99890'), 'duplicate')
+  await db
+    .prepare('UPDATE sent_logs SET created_at=created_at-86410 WHERE automation_id=?')
+    .bind(rule.id)
+    .run()
+  assert.equal(await send('99890'), 'sent')
+  const payload = calls.at(-1).message.quick_replies[0].payload
+  assert.equal(await emit(dm('98987', 'Go', payload)), 'sent')
+  assert.equal(calls.at(-1).recipient.id, '98987')
+  assert.equal(await emit(dm('98987', 'STOP')), 'stop')
+  assert.equal(await send('99891'), 'opt_out')
+  await api(
+    'automations',
+    'POST',
+    { name: 'bad', opening: 'Hi', keywords: 'abc', options: { repeat_hours: -1 } },
+    400,
+  )
+})
+
+test('v0.4 health, read-only profile probe, quota alert, token alarm and release', async () => {
+  await api('services', 'PUT', {
+    kind: 'telegram',
+    enabled: true,
+    chat: '-123',
+    filters: '',
+    emails: false,
+    alerts: true,
+  })
+  const health = await api('system')
+  assert.equal(health.version, '0.4.0')
+  assert.ok(health.usage.writes > 0)
+  assert.equal(health.retention, 0)
+  assert.equal((await api('system/version')).newer, true)
+  const before = external.telegram.length
+  external.tokenFailed = true
+  assert.equal((await api('system/check', 'POST', {})).status, 'token')
+  await api('system/check', 'POST', {})
+  assert.equal(external.telegram.length, before + 1)
+  external.tokenFailed = false
+  assert.equal((await api('system/check', 'POST', {})).status, 'ok')
+  await db.prepare("UPDATE daily_usage SET writes=81000 WHERE day=date('now')").run()
+  await api('system/check', 'POST', {})
+  assert.equal(external.telegram.length, before + 3)
+  assert.equal((await api('system')).alert, 'quota')
+})
+
+test('v0.4 paused restore is atomic, prior data remains intact, recovery rejects wrong key', async () => {
+  const old = (await api('dashboard')).rules
+  const body = { format: 'dropdm-rules-1', rules: [old[0]] }
+  await api('system/restore', 'POST', { ...body, rules: [old[0], {}] }, 400)
+  assert.deepEqual((await api('dashboard')).rules, old)
+  assert.equal((await api('system/restore', 'POST', body)).restored, 1)
+  const current = (await api('dashboard')).rules
+  assert.equal(current[0].active, 0)
+  assert.deepEqual(current.slice(1), old)
+  await api('system/recover', 'POST', { previous: 'wrong' }, 400)
+  assert.equal((await api('state')).account, '123')
+  await api('system/recover', 'POST', { previous: password })
+  assert.ok((await api('services')).telegram.hasToken)
+})
+
+test('v0.4 opt-in cleanup and explicit erasure leave other contacts and STOP intact', async () => {
+  await api('system/retention', 'PUT', { days: 30 }, 400)
+  await api('system/retention', 'PUT', { days: 3, confirm: true }, 400)
+  await api('contacts/98987', 'DELETE', { confirm: 'someone-else' }, 400)
+  await api('contacts/98987', 'DELETE', { confirm: '98987' })
+  for (const table of ['contacts', 'inbox', 'deliveries']) {
+    const column = table === 'deliveries' ? 'recipient' : 'user_id'
+    assert.equal(
+      await db
+        .prepare('SELECT count(*) AS n FROM ' + table + ' WHERE ' + column + "='98987'")
+        .first('n'),
+      0,
+    )
+  }
+  assert.ok(await db.prepare("SELECT * FROM opt_outs WHERE user_id='98987'").first())
+  await db
+    .prepare("INSERT INTO contacts(user_id,updated,paused) VALUES('97771',1,0),('97772',1,1)")
+    .run()
+  await api('system/retention', 'PUT', { days: 30, confirm: true })
+  await (
+    await mf.getWorker()
+  ).scheduled({ scheduledTime: Date.UTC(2026, 11, 17, 8, 1), cron: '* * * * *' })
+  assert.equal(
+    await db.prepare("SELECT count(*) AS n FROM contacts WHERE user_id='97771'").first('n'),
+    0,
+  )
+  assert.equal(
+    await db.prepare("SELECT count(*) AS n FROM contacts WHERE user_id='97772'").first('n'),
+    1,
+  )
+  await api('system/retention', 'PUT', { days: 0 })
+})

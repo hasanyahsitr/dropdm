@@ -44,7 +44,7 @@ ${ext(repo, i('github') + 'GitHub' + i('up'), 'gh')}
 </div></header>
 <main>${body}</main>
 <footer><div class="wrap"><div class="row"><a class="brand" href="${home}">${mark}</a><div class="footlinks"><a href="${url(lang, true)}">${t('Gizlilik', 'Privacy')}</a>${ext(repo + '/blob/main/LICENSE', t('MIT lisansı', 'MIT license'))}${ext(repo, 'GitHub')}${ext(sponsors, i('heart') + ' GitHub Sponsors', 'support')}</div></div>
-<div class="fine"><small>${t('', 'Open source by ')}<strong>${ext('https://github.com/hasanyahsitr', 'Hasan Yahşi')}</strong>${t(' tarafından açık kaynak olarak geliştirildi.', '.')}</small><small>${ext('https://aeonavis.com', 'Aeonavis')} · DropDM v0.3.0</small></div></div></footer></body></html>`
+<div class="fine"><small>${t('', 'Open source by ')}<strong>${ext('https://github.com/hasanyahsitr', 'Hasan Yahşi')}</strong>${t(' tarafından açık kaynak olarak geliştirildi.', '.')}</small><small>${ext('https://aeonavis.com', 'Aeonavis')} · DropDM v0.4.0</small></div></div></footer></body></html>`
 }
 
 export function landing(lang) {
@@ -112,6 +112,23 @@ ${[
 </section>
 ${useCases(t)}
 ${capacity(t, ext)}
+<section class="wrap section" id="updates">
+<div class="eyebrow">DropDM v0.4.0</div>
+<h2>${t('Panelde <em>neler yeni?</em>', 'What’s new <em>in the dashboard?</em>')}</h2>
+<div class="steps">
+${[
+  [t('Tekrar gönderimi ve güvenli deneme','Repeat rules and safe retries'),
+   t('Aynı kişi yeni bir yorum veya mesaj gönderirse otomasyonun kaç saat sonra yeniden çalışabileceğini seç. Varsayılan tek gönderim korunur. Bir hata yeni bir yorumu engellemez. Meta kısa süreli 429 hatası verirse açılış ve son DM bir kez daha denenebilir. Belirsiz teslimatlarda ikinci mesaj gönderilmez.',
+     'Choose when a new comment or message may trigger the same flow again. Once remains the default. A failed send no longer blocks a new comment. Opening and final DMs can retry once on a short Meta 429 rejection. Ambiguous deliveries are never replayed.')],
+  [t('Kurulum teşhisi, kota ve Telegram','Setup diagnostics, quotas and Telegram'),
+   t('Kurulumun son adımında imzalı olayları kontrol et. Sistem ve bakım ekranından kullanım tahminlerini ve bekleyen işleri izle. Telegram’da isteğe bağlı saatlik profil kontrolü sonuçları ve %80 kota uyarıları için bildirim aç.',
+     'Check for signed events during setup. System health shows estimated usage and pending jobs. Enable optional Telegram alerts for hourly profile check failures and the 80% usage threshold.')],
+  [t('Yedek, güncelleme ve gizlilik','Backup, updates and privacy'),
+   t('Kurallarını şifreli indir ve duraklatılmış kopyalar halinde geri yükle. Tam veritabanı için Cloudflare Time Travel kullan. Panelden sürümü denetle. Tek bir kişinin verilerini silebilir veya 30–365 gün arasında bir saklama süresi seçebilirsin. Otomatik silme başlangıçta kapalıdır.',
+     'Download encrypted rules and restore paused copies. Use Cloudflare Time Travel for the full database. Check for updates in the panel. Erase a contact or choose a 30–365 day retention period. Automatic deletion starts off.')]
+].map(([title,copy],n)=>`<details name="release" ${n?'':'open'}><summary><span>0${n+1}</span>${title}<b>+</b></summary><p class="intro-text">${copy}</p></details>`).join('')}
+</div><div class="sources">${ext(repo+'/blob/main/docs/UPGRADE.md',t('Mevcut kurulumunu güncelle ↗','Update an existing installation ↗'))}</div>
+</section>
 ${guide(lang)}
 ${guides(lang, t, ext, i)}
 ${comparison(lang)}
