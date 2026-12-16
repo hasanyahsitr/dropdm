@@ -6,6 +6,7 @@ import { testConnection, graph, media, describe } from './graph'
 import { contacts, editContact, manual, thread, sheets, insights } from './contacts'
 import { configure, dispatcher, masked, readConfig, testService } from './integrations'
 import { runJobs } from './flows'
+import { listModels } from './models'
 import { meter } from './usage'
 import { health, monitor, restore, recover, checkVersion, periods, cleanup, forget } from './system'
 import type { Env } from './storage'
@@ -148,6 +149,10 @@ app.get('/api/media', async (c) => {
   }
 })
 app.get('/api/services', async (c) => c.json(masked(await readConfig(c.env))))
+app.post('/api/services/models', async (c) => {
+  const result = await listModels(c.env, await input(c))
+  return c.json(result, result.error ? 502 : 200)
+})
 app.get('/api/system', async (c) => c.json(await health(c.env, hook(c))))
 app.post('/api/system/check', async (c) => c.json(await monitor(c.env)))
 app.get('/api/system/version', async (c) => c.json(await checkVersion()))

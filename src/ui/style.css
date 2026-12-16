@@ -1160,6 +1160,34 @@ article,
   align-items: start;
   min-width: 0;
 }
+.flow-icon {
+  --tone: #345fe8;
+  position: relative;
+  color: var(--tone);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--tone) 15%, var(--card)), color-mix(in srgb, var(--tone) 5%, var(--card)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 13%, transparent);
+}
+.flow-icon[data-kind="post"], .flow-icon[data-kind="story"] { --tone: #a63ab9 }
+.flow-icon[data-kind="next"], .flow-icon[data-kind="ad"] { --tone: #be620b }
+.flow-icon[data-kind="live"] { --tone: #d83256 }
+.flow-icon[data-kind="dm"], .flow-icon[data-kind="ref"] { --tone: #008578 }
+.flow-icon[data-kind="default"], .flow-icon[data-kind="mention"] { --tone: #7553dd }
+.flow-icon[data-kind="starter"] { --tone: #0981bd }
+:root[data-theme='dark'] .flow-icon { color: color-mix(in srgb, var(--tone) 50%, white) }
+.flow-icon .ic { width: 55%; height: 55%; stroke-width: 1.65 }
+.flow-icon span {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  padding: 2px;
+  width: 20px;
+  height: 20px;
+  background: var(--tone);
+  color: white;
+  border-radius: 50%;
+  border: 2px solid var(--card);
+}
+.flow-icon span svg { width: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 .rule-main p {
   margin: 5px 0 10px;
   font-size: 13px;
@@ -2336,6 +2364,22 @@ summary {
 .services .hint {
   overflow-wrap: anywhere;
 }
+.model-picker { display: grid; gap: 8px; min-width: 0 }
+.model-picker .row .link { font-size: 13px; padding: 0 }
+.model-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px }
+.model-controls select { min-width: 0; text-overflow: ellipsis }
+.model-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: var(--tint);
+  color: var(--accent);
+}
+.model-refresh .ic { width: 16px; height: 16px }
+.model-refresh:disabled { opacity: .6 }
+.model-picker small { line-height: 1.5 }
 .services input:not([type='checkbox']),
 .services select,
 .services textarea {

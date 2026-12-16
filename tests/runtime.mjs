@@ -4,6 +4,7 @@ import { readdirSync } from 'node:fs'
 
 export const password = randomUUID()
 export const external = { hooks: [], telegram: [], ai: [], fail: false }
+export const catalogs = []
 export const calls = []
 export const publicCalls = []
 export const following = new Map()
@@ -47,6 +48,82 @@ export function start(measure = false) {
             'api.x.ai',
           ].includes(url.hostname)
         ) {
+          if (req.method === 'GET') {
+            const key =
+              req.headers.get('x-goog-api-key') ||
+              req.headers.get('x-api-key') ||
+              req.headers.get('authorization')?.replace(/^Bearer /, '')
+            catalogs.push({ url: url.href, key })
+            if (key === 'denied') return Response.json({ error: key }, { status: 403 })
+            if (key === 'limited') return new Response(null, { status: 429 })
+            if (key === 'empty') return Response.json({ data: [], models: [] })
+            if (
+              url.hostname === 'generativelanguage.googleapis.com' &&
+              url.pathname === '/v1beta/models' &&
+              req.headers.has('x-goog-api-key')
+            ) {
+              return Response.json(
+                url.searchParams.has('pageToken')
+                  ? {
+                      models: [
+                        {
+                          name: 'models/gemini-2.5-pro',
+                          supportedGenerationMethods: ['generateContent'],
+                        },
+                      ],
+                    }
+                  : {
+                      models: [
+                        {
+                          name: 'models/gemini-2.5-flash',
+                          supportedGenerationMethods: ['generateContent'],
+                        },
+                        { name: 'models/gemini-image', supportedGenerationMethods: ['generateContent'] },
+                        { name: 'models/text-embedding', supportedGenerationMethods: ['embedContent'] },
+                      ],
+                      nextPageToken: 'two',
+                    },
+              )
+            }
+            if (
+              url.hostname === 'api.anthropic.com' &&
+              url.pathname === '/v1/models' &&
+              req.headers.has('x-api-key') &&
+              req.headers.has('anthropic-version')
+            )
+              return Response.json(
+                url.searchParams.has('after_id')
+                  ? { data: [{ id: 'claude-sonnet-4-5' }] }
+                  : { data: [{ id: 'claude-haiku-4-5' }], has_more: true, last_id: 'claude-haiku-4-5' },
+              )
+            if (
+              req.headers.has('authorization') &&
+              url.hostname === 'api.x.ai' &&
+              url.pathname === '/v1/language-models'
+            )
+              return Response.json({
+                models: [
+                  { id: 'grok-4.7', output_modalities: ['text'] },
+                  { id: 'other', output_modalities: ['image'] },
+                ],
+              })
+            if (
+              req.headers.has('authorization') &&
+              url.hostname === 'api.openai.com' &&
+              url.pathname === '/v1/models'
+            )
+              return Response.json({
+                data: [
+                  'gpt-4.1-mini',
+                  'dall-e-3',
+                  'gpt-4o-audio-preview',
+                  'o3',
+                  'gpt-image-1',
+                  'gpt-4.1-mini',
+                ].map((id) => ({ id })),
+              })
+            return new Response(null, { status: 404 })
+          }
           external.ai.push({
             body: await req.json(),
             path: url.pathname,

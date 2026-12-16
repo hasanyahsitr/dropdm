@@ -28,6 +28,15 @@ const defaults = (): Config => ({
   ai: { enabled: false, provider: 'gemini', key: '', model: '', knowledge: '' },
 })
 const context = 'dropdm:integrations:v1'
+export function isProvider(value: unknown): value is AI['provider'] {
+  return value === 'gemini' || value === 'openai' || value === 'claude' || value === 'grok'
+}
+export function validModel(provider: AI['provider'], model: string) {
+  return (
+    model.length <= 160 &&
+    (provider === 'openai' ? /^[a-zA-Z0-9._:-]+$/.test(model) : /^[a-zA-Z0-9._-]+$/.test(model))
+  )
+}
 export async function readConfig(env: Env): Promise<Config> {
   const value = await get(env.DB, 'integrations')
   return value ? unseal<Config>(env, context, value) : defaults()
@@ -85,10 +94,10 @@ export async function configure(env: Env, body: Record<string, unknown>) {
     const provider = body.provider,
       key = str('key', 512) || (provider === cfg.ai.provider ? cfg.ai.key : '')
     const knowledge = str('knowledge', 4000),
-      model = str('model', 100)
+      model = str('model', 160)
     if (
-      (provider !== 'openai' && provider !== 'gemini' && provider !== 'claude' && provider !== 'grok') ||
-      (model && !/^[a-zA-Z0-9._-]+$/.test(model)) ||
+      !isProvider(provider) ||
+      (model && !validModel(provider, model)) ||
       (enabled && (!key || !model || !knowledge))
     )
       throw new Invalid()

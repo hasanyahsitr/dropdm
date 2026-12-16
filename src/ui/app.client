@@ -57,6 +57,106 @@ function panel() {
       ]
     },
     services: { hook: { events: [] }, telegram: {}, ai: {} },
+    aiSaved: {},
+    models: [],
+    modelStatus: '',
+    manualModel: false,
+    modelRequest: 0,
+    modelTimer: null,
+    async loadServices() {
+      this.resetModels()
+      this.services = await this.api('services')
+      this.aiSaved = { ...this.services.ai }
+      if (this.services.ai.hasKey) this.loadModels()
+    },
+    resetModels() {
+      clearTimeout(this.modelTimer)
+      this.modelRequest++
+      this.models = []
+      this.modelStatus = ''
+      this.manualModel = false
+    },
+    changeProvider(provider) {
+      this.resetModels()
+      const saved = this.aiSaved.provider === provider
+      Object.assign(this.services.ai, {
+        provider,
+        key: '',
+        model: saved ? this.aiSaved.model : '',
+        hasKey: saved && this.aiSaved.hasKey,
+      })
+      if (this.services.ai.hasKey) this.loadModels()
+    },
+    changeKey(value) {
+      this.resetModels()
+      const ai = this.services.ai
+      ai.key = value
+      ai.model = !value.trim() && ai.hasKey ? this.aiSaved.model : ''
+      if (this.canList) this.modelTimer = setTimeout(() => this.loadModels(), 700)
+    },
+    get canList() {
+      const ai = this.services.ai
+      return ai.key?.trim() ? true : !!ai.hasKey
+    },
+    async loadModels() {
+      clearTimeout(this.modelTimer)
+      if (!this.canList) return
+      const request = ++this.modelRequest
+      const { provider, key } = this.services.ai
+      this.modelStatus = 'loading'
+      try {
+        const data = await this.api('services/models', 'POST', { provider, key: key?.trim() || '' })
+        if (request !== this.modelRequest) return
+        this.models = data.models
+        this.modelStatus = !data.models.length ? 'empty' : data.partial ? 'partial' : 'ready'
+      } catch (e) {
+        if (request !== this.modelRequest) return
+        this.models = []
+        this.modelStatus =
+          e.message === 'model_access' || e.message === 'model_limit' ? e.message : 'unavailable'
+      }
+    },
+    get modelMessage() {
+      switch (this.modelStatus) {
+        case 'loading':
+          return this.t('Modeller aranıyor…', 'Looking up models…')
+        case 'model_access':
+          return this.t(
+            'API anahtarını ve model listeleme iznini kontrol et.',
+            'Check your API key and model listing permissions.',
+          )
+        case 'model_limit':
+          return this.t(
+            'İstek sınırına ulaşıldı. Biraz sonra yenile.',
+            'Rate limit reached. Refresh later.',
+          )
+        case 'unavailable':
+          return this.t(
+            'Liste alınamadı. Yenile veya model adını elle gir.',
+            'Could not load models. Refresh or enter a model manually.',
+          )
+        case 'empty':
+          return this.t(
+            'Uygun metin modeli bulunamadı. Sağlayıcıdaki erişimini kontrol et.',
+            'No text models found. Check your provider access.',
+          )
+        case 'partial':
+          return this.t('Listenin bir kısmı gösteriliyor.', 'Only part of the list is shown.')
+        case 'ready':
+          return (
+            this.models.length +
+            this.t(
+              ' model listelendi. Kullanım izni ve kota modele göre değişebilir.',
+              ' models listed. Access and quotas may vary by model.',
+            )
+          )
+        default:
+          return this.t(
+            'API anahtarını girince modeller burada listelenir.',
+            'Enter your API key to see available models.',
+          )
+      }
+    },
     ops: { usage: {}, jobs: {} },
     release: null,
     backupKey: '',
@@ -261,9 +361,14 @@ function panel() {
       ]
     },
     saveService(kind) {
+      if (kind === 'ai' && this.modelStatus === 'loading') return
       return this.run(async () => {
         const saved = await this.api('services', 'PUT', { ...this.services[kind], kind })
         this.services[kind] = saved[kind]
+        if (kind === 'ai') {
+          this.aiSaved = { ...saved.ai }
+          this.manualModel = false
+        }
         this.toast(this.t('Ayarlar kaydedildi.', 'Settings saved.'))
       })
     },
@@ -477,6 +582,11 @@ function panel() {
     offset: 0,
     sheetUrl: '',
     sheetKey: '',
+    flowIcon(rule) {
+      const kind = rule.options.trigger
+      if (kind === 'comment') return rule.media_id ? 'post' : rule.options.next ? 'next' : 'comment'
+      return kind
+    },
     get triggers() {
       return {
         comment: this.t('Gönderi veya Reels yorumu', 'Post or Reel comment'),
@@ -785,7 +895,7 @@ function panel() {
       } else {
         await this.refresh()
         if (location.hash === '#system') await this.loadSystem()
-        if (location.hash === '#services') this.services = await this.api('services')
+        if (location.hash === '#services') await this.loadServices()
         if (location.hash === '#inbox') await this.loadPeople()
         this.nav(
           this.menu.some((row) => row[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'home',
@@ -850,7 +960,7 @@ function panel() {
       return this.run(async () => {
         if (['home', 'rules', 'logs'].includes(tab)) await this.refresh()
         if (tab === 'system') await this.loadSystem()
-        if (tab === 'services') this.services = await this.api('services')
+        if (tab === 'services') await this.loadServices()
         if (tab === 'inbox') await this.loadPeople(this.tab === 'inbox' ? this.offset : 0)
         this.nav(tab)
       })

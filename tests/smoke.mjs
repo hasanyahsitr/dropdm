@@ -7,6 +7,7 @@ import {
   calls,
   publicCalls,
   external,
+  catalogs,
   exported,
   following,
   password,
@@ -999,4 +1000,53 @@ test('v0.4 opt-in cleanup and explicit erasure leave other contacts and STOP int
     1,
   )
   await api('system/retention', 'PUT', { days: 0 })
+})
+
+test('Model lists use provider-specific headers, pagination and text capabilities without generating messages', async () => {
+  const before = await api('services')
+  const callsBefore = external.ai.length
+  for (const [provider, expected] of Object.entries({
+    gemini: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+    openai: ['gpt-4.1-mini', 'o3'],
+    grok: ['grok-4.7'],
+    claude: ['claude-haiku-4-5', 'claude-sonnet-4-5'],
+  })) {
+    const key = randomUUID()
+    assert.deepEqual(await api('services/models', 'POST', { provider, key: ' ' + key + ' ' }), {
+      models: expected,
+    })
+    assert.equal(catalogs.at(-1).key, key)
+    assert.ok(!catalogs.at(-1).url.includes(key))
+  }
+  assert.equal(external.ai.length, callsBefore)
+  assert.deepEqual(await api('services'), before)
+})
+
+test('Catalog lookup keeps saved keys scoped and never reflects error details', async () => {
+  const key = randomUUID()
+  await api('services', 'PUT', {
+    kind: 'ai',
+    enabled: false,
+    provider: 'openai',
+    key,
+    model: 'gpt-4.1-mini',
+    knowledge: 'FAQ',
+  })
+  await api('services/models', 'POST', { provider: 'openai' })
+  assert.equal(catalogs.at(-1).key, key)
+  const n = catalogs.length
+  await api('services/models', 'POST', { provider: 'grok', key: '' }, 400)
+  await api('services/models', 'POST', { provider: 'unknown', key }, 400)
+  assert.equal(catalogs.length, n)
+  assert.deepEqual(await api('services/models', 'POST', { provider: 'openai', key: 'denied' }, 502), {
+    error: 'model_access',
+  })
+  assert.deepEqual(await api('services/models', 'POST', { provider: 'openai', key: 'limited' }, 502), {
+    error: 'model_limit',
+  })
+  assert.deepEqual(await api('services/models', 'POST', { provider: 'openai', key: 'empty' }), {
+    models: [],
+  })
+  assert.equal((await api('services')).ai.key, '')
+  assert.equal((await api('services')).ai.model, 'gpt-4.1-mini')
 })

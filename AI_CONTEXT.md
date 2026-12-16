@@ -23,7 +23,7 @@ Tüm yollar depo köküne göredir.
 | Meta webhook, Graph API ve teşhis | [src/meta.ts](src/meta.ts), [src/graph.ts](src/graph.ts), [src/webhook-log.ts](src/webhook-log.ts) |
 | Kural doğrulama, tetikleme, iki aşamalı mesajlar | [src/automations.ts](src/automations.ts), [src/flows.ts](src/flows.ts) |
 | Gelen kutusu, etiketler, ölçüm, Google Sheets | [src/contacts.ts](src/contacts.ts), [docs/Sheets.md](docs/Sheets.md), [docs/Sheets.gs](docs/Sheets.gs) |
-| Giden webhook, Telegram ve yapay zekâ cevapları | [src/integrations.ts](src/integrations.ts), [src/ai.ts](src/ai.ts) |
+| Giden webhook, Telegram, model seçimi ve yapay zekâ cevapları | [src/integrations.ts](src/integrations.ts), [src/models.ts](src/models.ts), [src/ai.ts](src/ai.ts) |
 | MCP araçları ve OAuth | [src/mcp.ts](src/mcp.ts), [src/oauth.ts](src/oauth.ts), [docs/MCP.md](docs/MCP.md) |
 | Sağlık, kullanım, saklama ve kurtarma | [src/system.ts](src/system.ts), [src/usage.ts](src/usage.ts) |
 | Yönetim paneli | [src/ui/index.html](src/ui/index.html), [src/ui/app.client](src/ui/app.client), [src/ui/style.css](src/ui/style.css) |
@@ -44,6 +44,7 @@ Tüm yollar depo köküne göredir.
 
 - **MCP** panel yönetimi içindir. `/mcp` altında `list_automations`, `create_automation`, `update_automation`, `toggle_automation`, `get_stats` ve `list_recent_logs` bulunur. ChatGPT için OAuth, diğer istemciler için ilgili bağlantı rehberini kullan. Sadece inceleme istendiğinde yazma araçlarını çağırma.
 - **BYOK** gelen DM’lere cevap vermek içindir. Gemini, OpenAI, Claude veya Grok sağlayıcılarından biri seçilir. Uygun bir kural bulunmadığında, özellik açıksa, 24 saatlik pencere ve kişi başına dakikada bir istek sınırı uygulanır.
+- **Model seçimi** için yönetici oturumuyla `POST /api/services/models` çağrılır. Girilen veya aynı sağlayıcıya kayıtlı anahtarla liste alınır. Bu işlem mesaj üretmez. Listeleme izni yoksa elle giriş yapılabilir. Otomasyon simgeleri tetikleyici türüne ve gönderi hedefine göre değişir. Çift ok ikinci mesajı gösterir.
 - **Giden webhook** tek hedef destekler. n8n, Make veya Zapier’e olay aktarılabilir. Mevcut URL’nin üzerine yazmadan önce etkisini kontrol et. Telegram bildirimleri ve Google Sheets aktarımı ayrı çalışır.
 - **Teslimat** için kalıcı bir kuyruk yoktur. Açılış ve son DM’de açıkça reddedilen kısa 429 yanıtı bir kez daha denenebilir. Belirsiz teslimatı otomatik tekrar etme. Dakikalık zamanlayıcı çalıştırma başına en fazla üç bekleyen iş işler.
 - **Kota** ekranı bu kurulumun tahminidir. Site hesaplayıcısında eşleşmeyen yorum, tek DM ve iki DM için yaklaşık 5, 24 ve 51 D1 satır yazımı kullanılır. Şema veya akış değişirse ölçümü yeniden çalıştır.

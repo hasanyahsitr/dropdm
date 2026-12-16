@@ -27,6 +27,43 @@
   <body x-data="panel()" :aria-busy="busy" @keydown.escape.window="drawer=false">
     <svg style="display: none" aria-hidden="true">
       <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2 4 14h7l-.5 8L20 10h-7Z" /></symbol>
+      <symbol id="flow-comment" viewBox="0 0 24 24">
+        <path d="M5 4h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-6 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z" fill="currentColor" fill-opacity=".12"/>
+        <path d="M7 9h10M7 13h6"/>
+      </symbol>
+      <symbol id="flow-post" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="5"/>
+        <path d="m4 16 5-5 4 4 3-3 5 5M15.5 8h.1" stroke-width="2"/>
+      </symbol>
+      <symbol id="flow-next" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4m8-4v4m-4 6v5m-2.5-2.5h5"/>
+      </symbol>
+      <symbol id="flow-dm" viewBox="0 0 24 24">
+        <path d="M21 3 3 10l7 4 4 7Z" fill="currentColor" fill-opacity=".14"/><path d="M10 14 21 3"/>
+      </symbol>
+      <symbol id="flow-default" viewBox="0 0 24 24">
+        <path d="M10 4 2.5 11 10 18v-4.5c5 0 8 1 11 6 0-8-3-11-11-11Z" fill="currentColor" fill-opacity=".15"/>
+      </symbol>
+      <symbol id="flow-story" viewBox="0 0 24 24">
+        <path d="M5 5a10 10 0 0 1 14 0m2 3a10 10 0 0 1 0 8m-2 3a10 10 0 0 1-14 0M3 16a10 10 0 0 1 0-8"/>
+        <path d="m10 8 6 4-6 4Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="flow-mention" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-5 8.66"/>
+      </symbol>
+      <symbol id="flow-starter" viewBox="0 0 24 24">
+        <path d="M12 4a9 9 0 0 0-8 12l-1 5 5-1a9 9 0 0 0 13-8M18 2v6M15 5h6M8 11h.1m4 0h.1m-4 4q3 3 7 0"/>
+      </symbol>
+      <symbol id="flow-ref" viewBox="0 0 24 24">
+        <path d="m10 14 4-4m-6 1-3 3a4 4 0 0 0 6 6l3-3m2-4 3-3a4 4 0 0 0-6-6l-3 3"/>
+      </symbol>
+      <symbol id="flow-live" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/>
+      </symbol>
+      <symbol id="flow-ad" viewBox="0 0 24 24">
+        <path d="M5 8h4l10-5v16L9 14H5a3 3 0 0 1 0-6Z" fill="currentColor" fill-opacity=".15"/>
+        <path d="m5 14 2 7h4l-2-7V8m13 1v4"/>
+      </symbol>
       <symbol id="i-send" viewBox="0 0 24 24">
         <path d="M21.7 2.6 14 21.5 10 14 2.4 10z M10 14 21.7 2.6" />
       </symbol>
@@ -692,9 +729,12 @@
               <template x-for="rule in visibleRules" :key="rule.id">
                 <article>
                   <div class="rule-main">
-                    <i class="badge"
-                      ><svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg
-                    ></i>
+                    <i class="badge flow-icon" :data-kind="flowIcon(rule)" :title="triggers[rule.options.trigger]">
+                      <svg class="ic" aria-hidden="true"><use :href="'#flow-'+flowIcon(rule)"></use></svg>
+                      <span x-show="rule.button" aria-hidden="true">
+                        <svg viewBox="0 0 16 16"><path d="m4 4 4 4-4 4m5-8 4 4-4 4"/></svg>
+                      </span>
+                    </i>
                     <div>
                       <h3 x-text="rule.name"></h3>
                       <template
@@ -1261,12 +1301,13 @@
                 <p
                   x-text="t('Kural eşleşmezse gelen DM ve bilgi tabanın seçtiğin sağlayıcıya gider. API ücreti doğabilir. Kişi başına dakikada bir istek ve 24 saatlik yanıt penceresi uygulanır.','Unmatched DMs and your FAQ go to your provider. API fees may apply. One request per contact per minute within the 24-hour window.')"
                 ></p>
-                <div class="eventGrid">
+                <div class="eventGrid ai-fields">
                   <label
                     ><span x-text="t('Sağlayıcı','Provider')"></span
                     ><select
                       x-model="services.ai.provider"
-                      @change="services.ai.key='';services.ai.model='';services.ai.hasKey=false"
+                      @change="changeProvider($event.target.value)"
+                      :disabled="busy"
                     >
                       <option value="gemini">Google Gemini</option>
                       <option value="openai">OpenAI</option>
@@ -1274,19 +1315,41 @@
                       <option value="grok">xAI Grok</option>
                     </select></label
                   >
-                  <label
-                    >Model<input
-                      x-model="services.ai.model"
-                      :placeholder="({gemini:'gemini-2.5-flash',openai:'gpt-4.1-mini',claude:'claude-haiku-4-5',grok:'grok-4.7'})[services.ai.provider]"
-                  /></label>
+                  <label><span x-text="t('API anahtarı','API key')"></span>
+                    <input type="password" autocomplete="new-password" maxlength="512"
+                      :disabled="busy" :value="services.ai.key || ''"
+                      @input="changeKey($event.target.value)"
+                      :placeholder="services.ai.hasKey?'••••••••':t('Anahtarı yapıştır','Paste your key')">
+                  </label>
                 </div>
-                <label
-                  >API Key<input
-                    type="password"
-                    autocomplete="new-password"
-                    x-model="services.ai.key"
-                    :placeholder="services.ai.hasKey?'••••••••':''"
-                /></label>
+                <div class="model-picker">
+                  <div class="row">
+                    <label :for="manualModel?'manual-model':'ai-model'">Model</label>
+                    <button type="button" class="link" @click="manualModel=!manualModel"
+                      x-text="manualModel?t('Listeden seç','Choose from list'):t('Elle gir','Enter manually')"></button>
+                  </div>
+                  <div class="model-controls" x-show="!manualModel">
+                    <select id="ai-model" aria-describedby="model-note" x-model="services.ai.model"
+                      :disabled="busy || !models.length || modelStatus==='loading'">
+                      <option value="" x-text="modelStatus==='loading'?t('Yükleniyor…','Loading…'):t('Model seç','Select model')"></option>
+                      <template x-if="services.ai.model && !models.includes(services.ai.model)">
+                        <option :value="services.ai.model" selected
+                          x-text="services.ai.model+(modelStatus==='ready'?t(' · Listede yok',' · Not listed'):'')"></option>
+                      </template>
+                      <template x-for="id in models" :key="id">
+                        <option :value="id" :selected="services.ai.model===id" x-text="id"></option>
+                      </template>
+                    </select>
+                    <button type="button" class="model-refresh" @click="loadModels()"
+                      :disabled="busy || !canList || modelStatus==='loading'">
+                      <svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                      <span x-text="t('Yenile','Refresh')"></span>
+                    </button>
+                  </div>
+                  <input id="manual-model" x-show="manualModel" :disabled="!manualModel || busy"
+                    maxlength="160" x-model="services.ai.model" :placeholder="t('Tam model kimliği','Exact model ID')">
+                  <small role="status" id="model-note" x-text="modelMessage"></small>
+                </div>
                 <label
                   ><span x-text="t('Kısa bilgi tabanı ve SSS','Short knowledge base and FAQ')"></span
                   ><textarea
@@ -1300,7 +1363,7 @@
                   class="hint"
                   x-text="t('Hata durumunda etkin varsayılan yanıt kuralı kullanılır.','On failure the active default reply rule is used.')"
                 ></p>
-                <div><button class="primary" :disabled="busy" x-text="t('Kaydet','Save')"></button></div>
+                <div><button class="primary" :disabled="busy || modelStatus==='loading' || (services.ai.enabled && !services.ai.model)" x-text="t('Kaydet','Save')"></button></div>
               </form>
             </section>
             <section x-show="tab==='mcp'" class="mcp">
