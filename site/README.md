@@ -8,7 +8,11 @@ Depo kökünde Node.js 22 ile `node site/preview.mjs` çalıştır. Ek paket kur
 
 Kaynakları değiştirdikten sonra `node site/check.mjs` ile çıktıyı yeniden üret ve doğrula. Metinler `views.mjs`, stiller `public/theme.css`, etkileşimler `public/ui.js` içinde.
 
-## Sürüm hazır olduğunda Cloudflare Pages
+## Cloudflare Pages
+
+Canlı proje `dropdm-site` doğrudan yükleme kullanır. GitHub’a yapılan değişiklikler otomatik yayımlanmaz. Güncellerken `node site/check.mjs` sonrası yalnızca `site/dist` içeriğini aynı Pages projesine gönder. Depo kökündeki Wrangler dosyası Instagram Worker’ına aittir. Siteye Worker sırlarını aktarma.
+
+### Git bağlantısıyla yeni bir Pages projesi için
 
 1. Bu dizini GitHub'a ekle. Cloudflare'da ayrı bir Pages projesi oluştur ve depoyu bağla.
 2. Kök dizin olarak `site`, derleme komutu olarak `node check.mjs`, çıktı dizini olarak `dist` seç. Framework seçimini boş bırak. D1 veya Worker parolası ekleme.

@@ -38,6 +38,8 @@ for (const [path, lang] of [
     assert.ok(html.includes('id="prompt"'))
     assert.ok(html.includes('messaging_postbacks'))
     assert.ok(html.includes('id="copy"'))
+    assert.ok(html.includes('mailto:hasan@hasanyahsi.com?subject=DropDM%20Kurulum%20Destegi'))
+    for (const keyword of ['comments','messages','live_comments','mentions','messaging_postbacks','Verify Token','App Secret','Business Portfolio','2FA','Published','OAuth']) assert.ok(html.split('id="prompt"')[1].split('</textarea>')[0].includes(keyword), keyword)
     assert.ok(html.includes('https://deploy.workers.cloudflare.com/'))
   }
 }
