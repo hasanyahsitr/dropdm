@@ -56,6 +56,8 @@ async function tool(name, args = {}) {
 
 test('Fresh D1, panel, login and origin protection', async () => {
   assert.equal((await request('/api/state')).status, 401)
+  assert.equal((await request('/api/dashboard')).status, 401)
+  assert.equal(await event(comment('0')), 503)
   assert.match(await (await request('/setup')).text(), /OpenDM/)
   assert.match(await (await request('/app.js')).text(), /function panel/)
   assert.equal(
@@ -278,4 +280,119 @@ test('Instagram profile ID mismatch blocks subscription', async () => {
   assert.equal(result.ok, false)
   assert.equal(result.subscribed, false)
   assert.equal(result.error, 'Instagram Account ID mismatch')
+})
+
+const latest = async () => (await api('dashboard')).webhooks[0]
+const finished = async () => {
+  await until(async () => (await latest()).result !== 'pending')
+  return latest()
+}
+const signedRaw = (body) =>
+  mf.dispatchFetch(base + '/webhook', {
+    method: 'POST',
+    body,
+    headers: {
+      'X-Hub-Signature-256': 'sha256=' + createHmac('sha256', secret).update(body).digest('hex'),
+    },
+  })
+
+test('Webhook diagnostics distinguish malformed input, signature failures and rejected envelopes', async () => {
+  await api('account', 'POST', { account: '123', token: facebookToken, secret })
+  const before = calls.length
+  for (const [signature, reason] of [
+    ['', 'missing'],
+    ['sha256=x', 'malformed'],
+    ['sha256=' + '0'.repeat(64), 'mismatch'],
+  ]) {
+    const response = await request('/webhook', 'POST', { secret }, { 'X-Hub-Signature-256': signature })
+    assert.equal(response.status, 403)
+    const row = await latest()
+    assert.equal(row.signature, reason)
+    assert.equal(row.http_status, 403)
+    assert.deepEqual(row.details, [])
+    assert.ok(!JSON.stringify(row).includes(secret))
+  }
+  assert.equal((await signedRaw('{')).status, 400)
+  assert.equal((await latest()).result, 'json')
+  assert.equal((await signedRaw('{"object":"page","entry":[]}')).status, 400)
+  assert.equal((await latest()).result, 'envelope')
+  assert.equal(calls.length, before)
+})
+
+test('Signed direct and nested comments retain numeric IDs, with separate webhook and Graph results', async () => {
+  const direct = comment('12345678901234567', 700, 'örnek gizli yorum').changes[0]
+  const raw =
+    JSON.stringify([{ object: 'instagram', entry: [{ id: 123, ...direct }] }], null, 2).replace(
+      '"12345678901234567"',
+      '12345678901234567',
+    ) + '\n'
+  assert.equal((await signedRaw(raw)).status, 200)
+  const row = await finished()
+  assert.equal(row.signature, 'verified')
+  assert.equal(row.bytes, Buffer.byteLength(raw))
+  assert.equal(row.result, 'sent')
+  assert.equal(row.details[0].metaStatus, 200)
+  assert.equal(row.details[0].graph, 'facebook')
+  assert.deepEqual(calls.at(-1).recipient, { comment_id: '12345678901234567' })
+  for (const data of [facebookToken, secret, 'gizli yorum', 'ipek', '12345678901234567']) {
+    assert.ok(!JSON.stringify(row).includes(data))
+  }
+  await event(comment('99', '603'))
+  assert.equal((await finished()).result, 'duplicate')
+  await event(comment('699', '603'))
+  const failure = await finished()
+  assert.equal(failure.result, 'send_error')
+  assert.equal(failure.http_status, 200)
+  assert.equal(failure.details[0].metaStatus, 403)
+  assert.equal(failure.details[0].code, 10)
+})
+
+test('Unified Login comments use value.comment_id, then deduplicate across both formats', async () => {
+  const before = calls.length
+  const rule = await api(
+    'automations',
+    'POST',
+    { name: 'TESTDM', keywords: 'TESTDM', opening: 'Hello' },
+    201,
+  )
+  const value = { comment_id: '17898765432101235', text: 'testdm', from: { id: '765' } }
+  const entry = { id: '123', changes: [{ field: 'comments', value }] }
+  const body = JSON.stringify([{ object: 'instagram', entry: [entry] }]).replace(
+    '"17898765432101235"',
+    '17898765432101235',
+  )
+  assert.equal((await signedRaw(body)).status, 200)
+  const row = await finished()
+  assert.equal(row.result, 'sent')
+  assert.equal(row.details[0].idField, 'comment_id')
+  assert.equal(row.details[0].rule, rule.id)
+  assert.deepEqual(calls.at(-1), {
+    recipient: { comment_id: value.comment_id },
+    message: { text: 'Hello' },
+  })
+  await event(comment(value.comment_id, '766', 'TESTDM'))
+  assert.equal((await finished()).result, 'duplicate')
+  assert.equal(calls.length, before + 1)
+  await api('automations/' + rule.id, 'DELETE')
+})
+
+test('Webhook history explains silent skips and keeps just 20 redacted receipts', async () => {
+  const before = calls.length
+  for (const [entry, reason] of [
+    [{ ...comment('601'), id: '999' }, 'account_mismatch'],
+    [{ changes: [{ field: 'comments', value: { id: '601', text: 'örnek' } }] }, 'from_id'],
+    [comment('602', '123'), 'self'],
+    [comment('603', '604', 'örnek', '333'), 'media'],
+    [comment('604', '605', 'özel metin'), 'keyword'],
+    [comment('605', '81'), 'opt_out'],
+    [dm('81', 'özel mesaj'), 'ignored'],
+  ]) {
+    assert.equal(await event(entry), 200)
+    assert.equal((await finished()).result, reason)
+  }
+  const history = (await api('dashboard')).webhooks
+  assert.equal(history.length, 20)
+  assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM webhook_logs').first('n'), 20)
+  assert.doesNotMatch(JSON.stringify(history), /özel|ipek|mock-secret/)
+  assert.equal(calls.length, before)
 })

@@ -47,7 +47,7 @@ export function start() {
         if (url.pathname === '/v22.0/123/messages' && req.method === 'POST') {
           const data = await req.json()
           calls.push(data)
-          if (data.recipient.comment_id === '99')
+          if (['99', '699'].includes(data.recipient.comment_id))
             return Response.json({ error: { message: 'Forbidden', code: 10 } }, { status: 403 })
           return Response.json({ message_id: 'mid.' + calls.length })
         }

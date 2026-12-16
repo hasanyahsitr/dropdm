@@ -24,6 +24,14 @@ Allow about five minutes with your accounts and permissions ready. Meta onboardi
 4. **Verify the webhook.** Copy the URL and Verify Token from step 3 into Meta's Instagram webhook settings. Verify and save, then enable `comments` and `messages`.
 5. **Test.** Step 4 checks the profile and the last successful callback challenge at this URL, then requests both subscriptions via `/{account}/subscribed_apps`. Check Conversation Routing if migrating from ManyChat. A green card cannot verify the signing secret or guarantee delivery. Create an active rule with keyword `catalog` and opening `Hi {username}!`. Comment from another eligible account and refresh the logs. Check both the inbox and message requests. For a two-step test, use a fresh rule and comment, then tap the button in Instagram.
 
+## Troubleshooting missing DMs
+
+Comment from another account and select **Message history → Refresh**. Expand a row to inspect the last 20 `POST /webhook` requests. Each receipt shows the request size, signature check, HTTP status and up to 20 event summaries. Raw bodies and signatures are excluded.
+
+- No new row? Check the callback URL, `comments` field and account subscription in [Unified Login setup](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup).
+- HTTP 403 with a signature error? Check the App Secret for the sending app. The Verify Token is only used for the GET challenge.
+- HTTP 200 acknowledges receipt. [Comment IDs](https://developers.facebook.com/documentation/instagram-platform/webhooks/examples) can arrive as `value.id` or `value.comment_id`. Check the matching result, the separate Meta HTTP status and any delivery error in message history.
+
 ## How it works
 
 - `src/index.ts` serves the Hono API and the single-page dashboard in `src/ui/`. Alpine.js and Tailwind load from a pinned CDN with integrity checks. The browser needs network access. Admin cookies are signed, HttpOnly, SameSite=Strict and expire after 12 hours.

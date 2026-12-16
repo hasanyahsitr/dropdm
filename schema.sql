@@ -39,6 +39,17 @@ CREATE TABLE IF NOT EXISTS sent_logs (
 );
 CREATE INDEX IF NOT EXISTS logs_status_time ON sent_logs(status, created_at);
 
+-- Only the most recent 20 POSTs. No raw request bodies or signatures.
+CREATE TABLE IF NOT EXISTS webhook_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+  http_status INTEGER NOT NULL,
+  bytes INTEGER NOT NULL,
+  signature TEXT NOT NULL,
+  result TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '[]'
+);
+
 CREATE TABLE IF NOT EXISTS login_limits (
   source TEXT PRIMARY KEY,
   attempts INTEGER NOT NULL,

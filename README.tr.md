@@ -26,6 +26,14 @@ GitHub, Cloudflare, Meta geliştirici hesabı ve Instagram Business veya Creator
 
 Panelde etkin bir otomasyon oluştur. Tetikleyiciye `katalog`, açılış metnine `Merhaba {username}!` yaz. İzinli başka bir hesaptan yorum yap. Panelde kayıtları yenile ve Instagram mesaj isteklerini kontrol et. İki adımlı akış için yeni bir otomasyon ve yeni yorum kullan. Gelen mesajdaki düğmeye basarak bağlantıyı kontrol et.
 
+## Yorum geldi ama DM gitmedi
+
+Başka bir hesaptan yeni yorum yaz. **Mesaj geçmişi → Yenile** ile son 20 `POST /webhook` isteğine bak. Ayrıntılar için satırı aç. Listede istek boyutu, imza sonucu, HTTP durumu ve istek başına en fazla 20 olay özeti yer alır. Ham gövde ve imza saklanmaz.
+
+- Yeni kayıt yoksa [Unified Login ayarlarında](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup) uygulamanın geri çağrı adresini, `comments` alanını ve hesap aboneliğini kontrol et.
+- HTTP 403 ve imza hatası varsa doğru uygulamanın App Secret değerini kontrol et. Verify Token yalnızca GET doğrulamasında kullanılır.
+- HTTP 200 isteğin alındığını gösterir. [Yorum kimliği](https://developers.facebook.com/documentation/instagram-platform/webhooks/examples) `value.id` veya `value.comment_id` olarak gelebilir. Satırdaki eşleşme sonucuna ve varsa Meta HTTP durumuna bak. Gönderim hatasının açıklaması mesaj geçmişindedir.
+
 ## Mimari ve davranış
 
 - `src/index.ts` içindeki Hono uygulaması API’yi ve `src/ui/` altındaki tek sayfalık paneli sunar. Alpine.js ve Tailwind sürümleri sabitlenmiştir. Tarayıcı bu dosyaları CDN’den bütünlük kontrolüyle yükler. İmzalı HttpOnly oturum çerezi 12 saat geçerlidir.

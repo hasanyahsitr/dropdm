@@ -1022,6 +1022,34 @@ main > .hint {
   padding: 0;
   overflow: hidden;
 }
+.hooks p {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.hook-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.hook {
+  border-top: 1px solid var(--line);
+  padding: 14px clamp(16px, 3vw, 24px);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.hook summary {
+  cursor: pointer;
+  line-height: 2;
+}
+.hook time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.hook .status {
+  margin: 0 10px;
+  white-space: nowrap;
+}
 .history {
   margin-top: var(--gap);
 }

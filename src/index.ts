@@ -3,6 +3,7 @@ import { getSignedCookie, setSignedCookie, deleteCookie } from 'hono/cookie'
 import { type App, init, get, set, random, digest, equal, saveAccount, readAccount } from './storage'
 import { activity, field, Invalid, list, logs, numeric, save, stats, toggle } from './automations'
 import { testConnection, webhook } from './meta'
+import { recentWebhooks } from './webhook-log'
 import { mcp } from './mcp'
 import oauth, { authorize } from './oauth'
 import page from './ui/index.html'
@@ -122,11 +123,18 @@ app.post('/api/test', async (c) => {
 })
 app.get('/api/dashboard', async (c) => {
   const db = c.env.DB
-  const [rules, totals, recent, days] = await Promise.all([list(db), stats(db), logs(db), activity(db)])
+  const [rules, totals, recent, days, webhooks] = await Promise.all([
+    list(db),
+    stats(db),
+    logs(db),
+    activity(db),
+    recentWebhooks(db),
+  ])
   return c.json({
     rules,
     stats: totals,
     logs: recent,
+    webhooks,
     days,
     today: new Date().toISOString().slice(0, 10),
   })
@@ -169,9 +177,6 @@ app.get('/webhook', async (c) => {
   await set(c.env.DB, 'verified', hook(c))
   return c.text(q['hub.challenge'])
 })
-app.post('/webhook', async (c) => {
-  const auth = await readAccount(c.env)
-  return auth ? webhook(c, auth) : c.body(null, 503)
-})
+app.post('/webhook', webhook)
 app.all('/mcp', mcp)
 export default app

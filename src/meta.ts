@@ -1,4 +1,5 @@
-import { get, set, type Account, type Env, hmac, equal, random } from './storage'
+import { get, set, type Account, type Env, hmac, equal, random, readAccount } from './storage'
+import { record, finish, type Detail, type Receipt } from './webhook-log'
 import { matches, normalize, type Rule } from './automations'
 import type { Context } from 'hono'
 import type { App } from './storage'
@@ -8,7 +9,8 @@ const describe = (error: unknown) =>
   error instanceof MetaError ? error.message : 'Meta connection failed'
 const usesInstagramGraph = (auth: Account) => auth.token.startsWith('IGA')
 
-async function graph(auth: Account, path: string, body?: unknown) {
+async function graph(auth: Account, path: string, body?: unknown, trace?: Detail) {
+  if (trace) trace.graph = usesInstagramGraph(auth) ? 'instagram' : 'facebook'
   const base = usesInstagramGraph(auth)
     ? 'https://graph.instagram.com/v22.0'
     : 'https://graph.facebook.com/v22.0'
@@ -18,8 +20,9 @@ async function graph(auth: Account, path: string, body?: unknown) {
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(8000),
   })
+  if (trace) trace.metaStatus = res.status
   const data = await res.json<{
-    error?: { code?: number; message?: string }
+    error?: { code?: number; error_subcode?: number; message?: string }
     username?: string
     id?: string
     account_type?: string
@@ -27,6 +30,8 @@ async function graph(auth: Account, path: string, body?: unknown) {
     message_id?: string
   }>()
   if (!res.ok || data.error) {
+    if (trace && typeof data.error?.code === 'number') trace.code = data.error.code
+    if (trace && typeof data.error?.error_subcode === 'number') trace.subcode = data.error.error_subcode
     const msg = (data.error?.message || res.statusText)
       .replaceAll(auth.token, '***')
       .replaceAll(auth.secret, '***')
@@ -68,6 +73,7 @@ export async function testConnection(env: Env, auth: Account, url: string) {
 
 type Value = {
   id?: string
+  comment_id?: string
   text?: string
   from?: { id?: string; username?: string }
   media?: { id?: string }
@@ -76,9 +82,11 @@ type Event = {
   sender?: { id?: string }
   message?: { is_echo?: boolean; text?: string; quick_reply?: { payload?: string } }
 }
-type Entry = { id: string; changes?: { field: string; value: Value }[]; messaging?: Event[] }
+type Change = { field?: string; value?: Value }
+type Entry = Change & { id: string; changes?: Change[]; messaging?: Event[] }
 type Log = {
   id: number
+  automation_id: number
   user_id: string
   username: string
   comment_id: string
@@ -87,18 +95,26 @@ type Log = {
 }
 const valid = (s: unknown): s is string => typeof s === 'string' && /^\d{1,40}$/.test(s)
 const stopped = (event: Event) =>
-  ['stop', 'durdur'].includes(normalize(event.message?.text?.trim() || ''))
-async function send(db: D1Database, auth: Account, log: Log, opening?: Rule) {
+  typeof event.message?.text === 'string' &&
+  ['stop', 'durdur'].includes(normalize(event.message.text.trim()))
+async function send(db: D1Database, auth: Account, log: Log, trace: Detail, opening?: Rule) {
+  trace.log = log.id
+  trace.rule = log.automation_id
   const text = (opening?.opening ?? log.followup).replaceAll('{username}', () => log.username)
   const message = opening?.button
     ? { text, quick_replies: [{ content_type: 'text', title: opening.button, payload: log.payload }] }
     : { text }
   let error = null
   try {
-    const response = await graph(auth, auth.account + '/messages', {
-      recipient: opening ? { comment_id: log.comment_id } : { id: log.user_id },
-      message,
-    })
+    const response = await graph(
+      auth,
+      auth.account + '/messages',
+      {
+        recipient: opening ? { comment_id: log.comment_id } : { id: log.user_id },
+        message,
+      },
+      trace,
+    )
     if (!response.message_id) throw new MetaError('Missing message_id')
   } catch (e) {
     error = describe(e)
@@ -107,21 +123,28 @@ async function send(db: D1Database, auth: Account, log: Log, opening?: Rule) {
     .prepare('UPDATE sent_logs SET status=?,error=?,created_at=unixepoch() WHERE id=?')
     .bind(error ? 'error' : 'sent', error, log.id)
     .run()
+  return error ? 'send_error' : 'sent'
 }
 
-async function comment(db: D1Database, auth: Account, v: Value) {
+async function comment(db: D1Database, auth: Account, v: Value, trace: Detail) {
   const user = v.from?.id
-  if (!valid(user) || user === auth.account || !valid(v.id) || !v.text) return
-  const media = v.media?.id ?? ''
+  const key = valid(v.comment_id) ? 'comment_id' : 'id'
+  const commentId = v[key]
+  if (!valid(commentId)) return 'comment_id'
+  trace.idField = key
+  if (!valid(user)) return 'from_id'
+  if (user === auth.account) return 'self'
+  if (typeof v.text !== 'string' || !v.text.trim()) return 'no_text'
+  const media = valid(v.media?.id) ? v.media.id : ''
   const rules = await db
-    .prepare(
-      `SELECT * FROM automations WHERE active=1 AND (media_id IS NULL OR media_id=?)
-    ORDER BY media_id IS NULL,id`,
-    )
-    .bind(media)
+    .prepare('SELECT * FROM automations WHERE active=1 ORDER BY media_id IS NULL,id')
     .all<Rule>()
-  const rule = rules.results.find((r) => matches(r, media, v.text!))
-  if (!rule) return
+  if (!rules.results.length) return 'inactive'
+  const targets = rules.results.filter((r) => !r.media_id || r.media_id === media)
+  if (!targets.length) return 'media'
+  const rule = targets.find((r) => matches(r, media, v.text!))
+  if (!rule) return 'keyword'
+  trace.rule = rule.id
   // Reserve before making the external request. Never retry an uncertain delivery.
   const row = await db
     .prepare(
@@ -134,21 +157,30 @@ async function comment(db: D1Database, auth: Account, v: Value) {
     .bind(
       rule.id,
       rule.name,
-      v.id,
+      commentId,
       user,
-      v.from?.username || '',
+      typeof v.from?.username === 'string' ? v.from.username : '',
       rule.button ? 'odm_' + random() : null,
       rule.followup,
       user,
     )
     .first<Log>()
-  if (row) await send(db, auth, row, rule)
+  if (row) return send(db, auth, row, trace, rule)
+  return (await db.prepare('SELECT 1 FROM opt_outs WHERE user_id=?').bind(user).first())
+    ? 'opt_out'
+    : 'duplicate'
 }
 
-async function reply(db: D1Database, auth: Account, event: Event) {
+async function reply(db: D1Database, auth: Account, event: Event, trace: Detail) {
   const user = event.sender?.id,
     payload = event.message?.quick_reply?.payload
-  if (!valid(user) || !payload || stopped(event)) return
+  if (!event.message || event.message.is_echo || user === auth.account) return 'ignored'
+  if (!valid(user)) return 'from_id'
+  if (stopped(event)) {
+    await db.prepare('INSERT OR IGNORE INTO opt_outs(user_id) VALUES(?)').bind(user).run()
+    return 'stop'
+  }
+  if (typeof payload !== 'string' || !payload) return 'ignored'
   const row = await db
     .prepare(
       `
@@ -162,39 +194,96 @@ async function reply(db: D1Database, auth: Account, event: Event) {
     )
     .bind(user, payload, user)
     .first<Log>()
-  if (row) await send(db, auth, row)
+  return row ? send(db, auth, row, trace) : 'no_reply'
 }
 
-async function processEntries(db: D1Database, auth: Account, entries: Entry[]) {
-  const own = entries.filter((e) => String(e.id) === auth.account)
-  const events = own
-    .flatMap((e) => e.messaging || [])
-    .filter((e) => e.message && !e.message.is_echo && e.sender?.id !== auth.account)
-  for (const e of events) {
-    if (valid(e.sender?.id) && stopped(e))
-      await db.prepare('INSERT OR IGNORE INTO opt_outs(user_id) VALUES(?)').bind(e.sender.id).run()
-  }
-  for (const e of events) await reply(db, auth, e)
-  for (const entry of own)
-    for (const change of entry.changes || []) {
-      if (change.field === 'comments' && change.value) await comment(db, auth, change.value)
+async function processEntries(db: D1Database, auth: Account, entries: Entry[], id: number | null) {
+  const details: Detail[] = []
+  async function run(event: Detail['event'], action: (trace: Detail) => Promise<string>) {
+    const trace: Detail = { event, result: 'process_error' }
+    details.push(trace)
+    try {
+      trace.result = await action(trace)
+    } catch {
+      // Do not expose D1 errors, request contents or secrets to the panel.
+      console.error('Webhook event processing failed', id, event)
     }
-}
-export async function webhook(c: Context<App>, auth: Account) {
-  const body = await c.req.arrayBuffer()
-  const signature = c.req.header('X-Hub-Signature-256') || ''
-  if (
-    !/^sha256=[0-9a-f]{64}$/.test(signature) ||
-    !equal(signature, 'sha256=' + (await hmac(auth.secret, body)))
-  )
-    return c.body(null, 403)
-  let data
-  try {
-    data = JSON.parse(new TextDecoder().decode(body))
-  } catch {
-    return c.body(null, 400)
   }
-  if (data?.object !== 'instagram' || !Array.isArray(data.entry)) return c.body(null, 400)
-  c.executionCtx.waitUntil(processEntries(c.env.DB, auth, data.entry))
-  return c.text('EVENT_RECEIVED')
+  try {
+    const own: Entry[] = []
+    for (const entry of entries) {
+      if (entry?.id !== auth.account) details.push({ event: 'entry', result: 'account_mismatch' })
+      else own.push(entry)
+    }
+    // Apply every opt-out before any possible delivery in the same batch.
+    const events = own.flatMap((e) => (Array.isArray(e.messaging) ? e.messaging : [])).filter(Boolean)
+    for (const event of [...events.filter(stopped), ...events.filter((e) => !stopped(e))]) {
+      await run('messaging', (trace) => reply(db, auth, event, trace))
+    }
+    for (const entry of own) {
+      const changes =
+        Array.isArray(entry.changes) && entry.changes.length ? entry.changes : entry.field ? [entry] : []
+      if (!changes.length && !entry.messaging?.length) details.push({ event: 'entry', result: 'empty' })
+      for (const change of changes) {
+        if (change?.field !== 'comments') details.push({ event: 'other', result: 'unsupported' })
+        else if (!change.value) details.push({ event: 'comments', result: 'no_value' })
+        else await run('comments', (trace) => comment(db, auth, change.value!, trace))
+      }
+    }
+  } catch {
+    details.push({ event: 'entry', result: 'process_error' })
+  }
+  await finish(db, id, details)
+}
+
+// V8 exposes the exact source for numeric IDs, including values larger than 2^53.
+function preserveIds(key: string, value: unknown, context?: { source?: string }) {
+  if ((key !== 'id' && key !== 'comment_id') || typeof value !== 'number') return value
+  return context?.source ?? (Number.isSafeInteger(value) ? String(value) : '')
+}
+
+export async function webhook(c: Context<App>) {
+  const db = c.env.DB
+  const receipt: Receipt = { bytes: 0, signature: 'unchecked' }
+  async function reject(status: 400 | 403 | 500 | 503, reason: string) {
+    await record(db, receipt, status, reason)
+    return c.body(null, status)
+  }
+  try {
+    const body = await c.req.arrayBuffer()
+    receipt.bytes = body.byteLength
+    const auth = await readAccount(c.env)
+    if (!auth) return reject(503, 'no_account')
+    const signature = c.req.header('X-Hub-Signature-256') || ''
+    if (!/^sha256=[0-9a-f]{64}$/i.test(signature)) {
+      receipt.signature = signature ? 'malformed' : 'missing'
+      return reject(403, 'signature')
+    }
+    if (!equal(signature.toLowerCase(), 'sha256=' + (await hmac(auth.secret, body)))) {
+      receipt.signature = 'mismatch'
+      return reject(403, 'signature')
+    }
+    receipt.signature = 'verified'
+    let data
+    try {
+      data = JSON.parse(new TextDecoder().decode(body), preserveIds)
+    } catch {
+      return reject(400, 'json')
+    }
+    const envelopes = Array.isArray(data) ? data : [data]
+    if (!envelopes.length || envelopes.some((e) => e?.object !== 'instagram' || !Array.isArray(e.entry)))
+      return reject(400, 'envelope')
+    const id = await record(db, receipt, 200, 'pending')
+    c.executionCtx.waitUntil(
+      processEntries(
+        db,
+        auth,
+        envelopes.flatMap((e) => e.entry),
+        id,
+      ),
+    )
+    return c.text('EVENT_RECEIVED')
+  } catch {
+    return reject(500, 'process_error')
+  }
 }

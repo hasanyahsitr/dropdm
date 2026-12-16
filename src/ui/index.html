@@ -584,6 +584,28 @@
                 </button>
               </div>
             </section>
+            <section class="panel inset hooks" x-show="tab==='logs'">
+              <div class="block-heading">
+                <h2 x-text="t('Son 20 webhook isteği','Last 20 webhook requests')"></h2>
+                <p x-text="t('POST /webhook · Yerel saat. Bu kayıtlarda yorum ve DM içerikleri saklanmaz.','POST /webhook · Local time. Comment and DM contents are not stored here.')"></p>
+                <p x-show="!dashboard.webhooks.length" x-text="t('Henüz istek yok. Yeni bir yorumdan sonra Yenile düğmesine bas.','No requests yet. Refresh after a new comment.')"></p>
+              </div>
+              <div class="hook-list">
+                <template x-for="hook in dashboard.webhooks" :key="hook.id">
+                  <details class="hook">
+                    <summary>
+                      <time x-text="new Date(hook.created_at * 1000).toLocaleString(lang)"></time>
+                      <span class="status" :class="hook.http_status>=400 || ['send_error','process_error'].includes(hook.result) ? 'error' : hook.result==='sent' ? 'sent' : 'pending'" x-text="'HTTP ' + hook.http_status"></span>
+                      <strong x-text="hookLabel(hook.result==='signature' ? hook.signature : hook.result)"></strong>
+                    </summary>
+                    <p x-text="'#'+hook.id+' · '+hook.bytes+' B · '+hookLabel(hook.signature)"></p>
+                    <template x-for="(detail,i) in hook.details" :key="i">
+                      <p x-text="eventInfo(detail)"></p>
+                    </template>
+                  </details>
+                </template>
+              </div>
+            </section>
             <section class="panel inset history" x-show="['home','logs'].includes(tab)">
               <div class="row block-heading" x-show="tab==='home'">
                 <h2 x-text="t('Son gönderimler','Recent deliveries')"></h2>
@@ -792,6 +814,7 @@
                 </div>
                 <div x-show="step===4" class="stack">
                   <h2 x-text="t('Instagram bağlantısını test et','Test Instagram connection')"></h2>
+                  <p class="hint" x-text="t('Bu test yorum teslimini doğrulamaz. Yeni bir yorumdan sonra Mesaj geçmişi bölümündeki webhook kayıtlarını kontrol et.','This test does not verify comment delivery. After a new comment, check webhook requests in Message history.')"></p>
                   <p
                     x-text="t('Hesap, erişim anahtarına göre Instagram veya Facebook üzerinden kontrol edilir. Webhook doğrulandıysa comments ve messages abonelikleri etkinleşir.','Checks your account through Instagram or Facebook based on your token and enables comments and messages for the verified webhook.')"
                   ></p>
