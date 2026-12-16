@@ -146,6 +146,7 @@ function panel() {
     timer: null,
     state: {},
     creds: { account: '', token: '', secret: '' },
+    secretOnly: false,
     result: null,
     tab: 'setup',
     step: 1,
@@ -328,6 +329,7 @@ function panel() {
       this.state = await this.api('state')
       this.signed = true
       if (this.approval) return
+      this.secretOnly = false
       this.creds.account = this.state.account || ''
       this.step = this.state.tested ? 4 : this.state.account ? 3 : 1
       if (!this.state.tested || location.pathname === '/setup') this.nav('setup')
@@ -361,11 +363,17 @@ function panel() {
     },
     connect() {
       return this.run(async () => {
-        await this.api('account', 'POST', this.creds)
+        const secretOnly = this.secretOnly
+        if (secretOnly) {
+          await this.api('account', 'PATCH', { account: this.state.account, secret: this.creds.secret })
+        } else {
+          await this.api('account', 'POST', this.creds)
+        }
+        this.secretOnly = false
         this.creds.secret = this.creds.token = ''
         this.state = await this.api('state')
         this.result = null
-        this.step = 3
+        this.step = secretOnly ? 4 : 3
       })
     },
     test() {

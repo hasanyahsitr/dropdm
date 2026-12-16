@@ -31,7 +31,7 @@ Panelde etkin bir otomasyon oluştur. Tetikleyiciye `katalog`, açılış metnin
 Başka bir hesaptan yeni yorum yaz. **Mesaj geçmişi → Yenile** ile son 20 `POST /webhook` isteğine bak. Ayrıntılar için satırı aç. Listede istek boyutu, imza sonucu, HTTP durumu ve istek başına en fazla 20 olay özeti yer alır. Ham gövde ve imza saklanmaz.
 
 - Yeni kayıt yoksa [Unified Login ayarlarında](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup) uygulamanın geri çağrı adresini, `comments` alanını ve hesap aboneliğini kontrol et.
-- HTTP 403 ve imza hatası varsa doğru uygulamanın App Secret değerini kontrol et. Verify Token yalnızca GET doğrulamasında kullanılır.
+- HTTP 403 ve imza hatası varsa aynı Meta uygulamasında **App settings → Basic → App Secret** değerini kontrol et. Kurulumun ikinci adımında **Yalnızca App Secret güncelle** seçeneğiyle erişim anahtarını koruyabilirsin. Verify Token yalnızca GET doğrulamasında kullanılır.
 - HTTP 200 isteğin alındığını gösterir. [Yorum kimliği](https://developers.facebook.com/documentation/instagram-platform/webhooks/examples) `value.id` veya `value.comment_id` olarak gelebilir. Satırdaki eşleşme sonucuna ve varsa Meta HTTP durumuna bak. Gönderim hatasının açıklaması mesaj geçmişindedir.
 
 ## Mimari ve davranış

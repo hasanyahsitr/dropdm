@@ -116,6 +116,13 @@ app.post('/api/account', async (c) => {
   await saveAccount(c.env, { account, token: field(body.token, 4096), secret: field(body.secret, 512) })
   return c.json({ ok: true })
 })
+app.patch('/api/account', async (c) => {
+  const body = await input(c)
+  const current = await readAccount(c.env)
+  if (!current || body.account !== current.account || 'token' in body) throw new Invalid()
+  await saveAccount(c.env, { ...current, secret: field(body.secret, 512) })
+  return c.json({ ok: true })
+})
 app.post('/api/test', async (c) => {
   const account = await readAccount(c.env)
   if (!account) throw new Invalid()

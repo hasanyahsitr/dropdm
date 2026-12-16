@@ -736,14 +736,23 @@
                 <form x-show="step===2" class="stack" @submit.prevent="connect()">
                   <h2 x-text="t('Hesap bilgilerini gir','Enter account details')"></h2>
                   <p
-                    x-text="t('Bilgiler D1’de AES-GCM ile şifrelenir. Güncellerken üç alanı da doldur.','Details are encrypted in D1 with AES-GCM. Re-enter all three fields to update.')"
+                    x-text="t('Bilgiler D1’de AES-GCM ile şifrelenir.','Details are encrypted in D1 with AES-GCM.')"
                   ></p>
-                  <label
+                  <label class="check" x-show="state.account">
+                    <input type="checkbox" x-model="secretOnly"
+                      @change="creds.account=state.account; creds.token=''; creds.secret=''" />
+                    <span x-text="t('Yalnızca App Secret güncelle','Update App Secret only')"></span>
+                  </label>
+                  <p class="hint" x-show="secretOnly"
+                    x-text="t('Erişim anahtarı ve hesap korunur. Webhook’un bağlı olduğu Meta uygulamasında App settings → Basic → App Secret değerini kopyala.','Your token and account stay unchanged. Copy App settings → Basic → App Secret from the Meta app that sends webhooks.')"
+                  ></p>
+                  <label x-show="!secretOnly"
                     >Instagram Access Token<input
                       type="password"
                       autocomplete="off"
                       x-model="creds.token"
-                      required
+                      :disabled="secretOnly"
+                      :required="!secretOnly"
                   /></label>
                   <label
                     >App Secret<input type="password" autocomplete="off" x-model="creds.secret" required
@@ -751,6 +760,7 @@
                   <label
                     >Instagram Account ID<input
                       x-model="creds.account"
+                      :readonly="secretOnly"
                       inputmode="numeric"
                       pattern="[0-9]+"
                       required

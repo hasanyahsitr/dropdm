@@ -396,3 +396,23 @@ test('Webhook history explains silent skips and keeps just 20 redacted receipts'
   assert.doesNotMatch(JSON.stringify(history), /özel|ipek|mock-secret/)
   assert.equal(calls.length, before)
 })
+
+test('App Secret update keeps the same account and token and changes only the accepted signature', async () => {
+  const update = { account: '123', secret: randomUUID() }
+  const noSession = await request('/api/account', 'PATCH', update, { cookie: '' })
+  assert.equal(noSession.status, 401)
+  await api('account', 'PATCH', { ...update, account: '456' }, 400)
+  await api('account', 'PATCH', { ...update, secret: '  ' }, 400)
+  await api('account', 'PATCH', { ...update, token: mockToken }, 400)
+  assert.deepEqual(await api('account', 'PATCH', update), { ok: true })
+  assert.equal((await api('test', 'POST', {})).ok, true)
+  const state = await api('state')
+  assert.equal(state.account, '123')
+  assert.equal(state.secret, undefined)
+  assert.equal(state.token, undefined)
+  assert.equal(await event(comment('709', '710')), 403)
+  assert.equal(await event(comment('709', '710'), update.secret), 200)
+  const row = await finished()
+  assert.equal(row.result, 'sent')
+  assert.equal(row.details[0].graph, 'facebook')
+})

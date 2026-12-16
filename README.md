@@ -29,7 +29,7 @@ Allow about five minutes with your accounts and permissions ready. Meta onboardi
 Comment from another account and select **Message history → Refresh**. Expand a row to inspect the last 20 `POST /webhook` requests. Each receipt shows the request size, signature check, HTTP status and up to 20 event summaries. Raw bodies and signatures are excluded.
 
 - No new row? Check the callback URL, `comments` field and account subscription in [Unified Login setup](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup).
-- HTTP 403 with a signature error? Check the App Secret for the sending app. The Verify Token is only used for the GET challenge.
+- HTTP 403 with a signature error? Check **App settings → Basic → App Secret** in the sending app. Select **Update App Secret only** in step 2 to keep your current access token. The Verify Token is only used for the GET challenge.
 - HTTP 200 acknowledges receipt. [Comment IDs](https://developers.facebook.com/documentation/instagram-platform/webhooks/examples) can arrive as `value.id` or `value.comment_id`. Check the matching result, the separate Meta HTTP status and any delivery error in message history.
 
 ## How it works
