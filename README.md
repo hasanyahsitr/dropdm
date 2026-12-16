@@ -25,7 +25,7 @@ Turn Instagram comments into private replies. A self-hosted ManyChat alternative
 
 ## Dashboard
 
-The panel starts in your device's light or dark theme. Use the sun or moon in the header to change it. Theme, language and desktop sidebar preferences stay in the current browser. Overview shows successful DMs for the last 7, 14 or 30 calendar days in UTC, including today. The last 24 hours card uses a rolling window. Message history shows local times.
+The panel starts in light mode and remembers your choice. Use the sun or moon in the header to change it. Theme, language and desktop sidebar preferences stay in the current browser. Overview shows successful DMs for the last 7, 14 or 30 calendar days in UTC, including today. The last 24 hours card uses a rolling window. Message history shows local times.
 
 Search automations by name, keyword or media ID. The editor previews the opening DM and optional follow-up with a sample username. Previewing a message does not send it.
 

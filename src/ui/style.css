@@ -1,16 +1,16 @@
 :root {
   color-scheme: light;
-  --base: #f4f6fc;
+  --base: #fafafb;
   --card: #fff;
   --input: #fff;
-  --line: #e4e9f3;
-  --hover: #f2f5fc;
-  --ink: #171f3d;
-  --text: #475577;
-  --muted: #657190;
+  --line: #e5e7ec;
+  --hover: #f6f7f9;
+  --ink: #101626;
+  --text: #434b5c;
+  --muted: #646c7d;
   --accent: #294feb;
   --fill: #315bff;
-  --tint: #edf2ff;
+  --tint: #f1f5ff;
   --purple: #8551df;
   --lilac: #f3eefe;
   --green: #087c61;
@@ -19,8 +19,8 @@
   --sand: #fff3df;
   --red: #c2344d;
   --rose: #fff0f3;
-  --track: #dce5ff;
-  --shadow: 0 3px 8px #293b7004, 0 9px 22px #293b7003;
+  --track: #e7eaf1;
+  --shadow: 0 2px 4px #121b2e04, 0 8px 22px #121b2e03;
   font:
     15px/1.5 Inter,
     'Segoe UI',
@@ -372,10 +372,9 @@ select:focus,
   background: var(--card);
 }
 .showcase {
-  background:
-    radial-gradient(ellipse at 4% 5%, #437cff, transparent 52%),
-    linear-gradient(148deg, #315af6 20%, #2546e8 63%, #1936b6);
-  color: white;
+  background: radial-gradient(ellipse 80% 50% at 55% 70%, var(--tint), transparent), var(--card);
+  border-right: 1px solid var(--line);
+  color: var(--ink);
   display: flex;
   flex-direction: column;
   position: relative;
@@ -392,7 +391,7 @@ select:focus,
 }
 .showcase:before {
   inset: 0;
-  background: radial-gradient(#ffffff38 1px, transparent 1px) 0 0 / 22px 22px;
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 22px 22px;
   mask-image: linear-gradient(147deg, transparent 22%, black 65%, transparent 88%);
 }
 .showcase:after {
@@ -401,28 +400,14 @@ select:focus,
   left: 24%;
   top: 65%;
   border-radius: 50%;
+  border: 1px solid var(--line);
   box-shadow:
-    0 0 0 1px #ffffff22,
-    0 0 0 46px #ffffff06,
-    0 0 0 47px #ffffff24,
-    0 0 0 95px #ffffff05,
-    0 0 0 96px #ffffff20,
-    0 0 0 149px #ffffff05,
-    0 0 0 150px #ffffff1c,
-    0 0 0 207px #ffffff05,
-    0 0 0 208px #ffffff17;
+    0 0 0 52px var(--card),
+    0 0 0 53px var(--line),
+    0 0 0 118px var(--card),
+    0 0 0 119px var(--line);
+  opacity: 0.65;
   transform: rotate(-26deg);
-}
-.showcase .brand,
-.showcase .brand b {
-  color: white;
-}
-.showcase .brand rect,
-.showcase .brand path:last-child {
-  fill: white;
-}
-.showcase .brand path:first-of-type {
-  fill: #3059ff;
 }
 .hero-copy {
   margin: auto 0 0;
@@ -437,7 +422,7 @@ select:focus,
 .hero-copy p {
   max-width: 415px;
   text-wrap: balance;
-  color: #e0ebff;
+  color: var(--text);
   font-size: clamp(16px, 1.3vw, 21px);
   margin-top: 18px;
   line-height: 1.5;
@@ -453,15 +438,18 @@ select:focus,
   align-items: center;
   gap: 14px;
   padding: 17px 20px;
-  background: #fff;
-  color: #162551;
-  box-shadow: 0 22px 44px #102b9155;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 14px 36px #12244912,
+    0 2px 5px #12244906;
   width: fit-content;
   max-width: 100%;
   border-radius: 18px;
 }
 .sample p {
-  color: #273458;
+  color: var(--text);
   font-size: 14px;
 }
 .sample b {
@@ -501,7 +489,7 @@ select:focus,
   border-radius: 12px;
   color: #65440e;
   transform: rotate(-10deg);
-  box-shadow: 0 5px 20px #193abb88;
+  box-shadow: 0 5px 16px #73481022;
 }
 .connector .ic {
   fill: currentColor;
@@ -539,7 +527,7 @@ select:focus,
   align-items: center;
   gap: 10px;
   font-size: 13px;
-  color: #d1dfff;
+  color: var(--muted);
 }
 .signature span:empty {
   width: 4px;
@@ -1339,8 +1327,9 @@ code {
   overflow-wrap: anywhere;
 }
 .hint {
-  background: var(--tint);
-  color: var(--accent);
+  background: var(--hover);
+  color: var(--text);
+  border: 1px solid var(--line);
 }
 .feedback {
   line-height: 1.7;
@@ -1363,8 +1352,9 @@ pre {
   font:
     13px/1.65 Consolas,
     monospace;
-  background: #0d1429;
-  color: #c3d6ff;
+  background: var(--base);
+  color: var(--text);
+  border: 1px solid var(--line);
   max-height: 380px;
 }
 .toast {

@@ -1,8 +1,7 @@
 const root = document.documentElement
 root.lang = localStorage.getItem('lang') === 'en' ? 'en' : 'tr'
-const colorScheme = matchMedia('(prefers-color-scheme: dark)')
 const compactScreen = matchMedia('(max-width: 900px)')
-root.dataset.theme = localStorage.getItem('theme') || (colorScheme.matches ? 'dark' : 'light')
+root.dataset.theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'
 
 const blank = () => ({
   name: '',
@@ -563,10 +562,6 @@ function panel() {
       compactScreen.addEventListener('change', (e) => {
         this.mobile = e.matches
         this.drawer = false
-      })
-      colorScheme.addEventListener('change', (e) => {
-        if (!localStorage.getItem('theme'))
-          root.dataset.theme = this.theme = e.matches ? 'dark' : 'light'
       })
       await this.run(async () => {
         try {

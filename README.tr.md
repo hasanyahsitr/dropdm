@@ -25,7 +25,7 @@ DropDM, Instagram yorumlarına otomatik özel mesaj gönderen açık kaynaklı b
 
 ## Yönetim paneli
 
-İlk açılışta panel cihazının açık veya koyu temasını kullanır. Üstteki ay ya da güneş simgesiyle temayı değiştirebilirsin. Tema, dil ve masaüstü menü tercihin tarayıcında saklanır. Genel bakış grafiği bugün dahil son 7, 14 veya 30 takvim günündeki başarılı gönderimleri UTC’ye göre gösterir. Son 24 saat kartı geriye dönük 24 saati kapsar. Mesaj geçmişindeki saatler yereldir.
+Panel ilk açılışta beyaz temayı kullanır. Üstteki ay ya da güneş simgesiyle temayı değiştirebilirsin. Tema, dil ve masaüstü menü tercihin tarayıcında saklanır. Genel bakış grafiği bugün dahil son 7, 14 veya 30 takvim günündeki başarılı gönderimleri UTC’ye göre gösterir. Son 24 saat kartı geriye dönük 24 saati kapsar. Mesaj geçmişindeki saatler yereldir.
 
 Otomasyonları ad, tetikleyici kelime veya gönderi kimliğiyle ara. Düzenleyicide açılış mesajını ve isteğe bağlı ikinci mesajı örnek bir kullanıcı adıyla önizleyebilirsin. Önizleme sırasında DM gönderilmez.
 
