@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS automations (
   media_id TEXT,
   keywords TEXT NOT NULL,
   opening TEXT NOT NULL,
+  options TEXT NOT NULL DEFAULT '{}',
   button TEXT,
   followup TEXT,
   active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
@@ -49,6 +50,46 @@ CREATE TABLE IF NOT EXISTS webhook_logs (
   result TEXT NOT NULL,
   details TEXT NOT NULL DEFAULT '[]'
 );
+
+CREATE TABLE IF NOT EXISTS contacts (
+  user_id TEXT PRIMARY KEY,
+  username TEXT NOT NULL DEFAULT '',
+  paused INTEGER NOT NULL DEFAULT 0,
+  tags TEXT NOT NULL DEFAULT '',
+  fields TEXT NOT NULL DEFAULT '',
+  email TEXT,
+  consent_at INTEGER,
+  last_in INTEGER NOT NULL DEFAULT 0,
+  updated INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX IF NOT EXISTS contacts_time ON contacts(updated);
+CREATE TABLE IF NOT EXISTS inbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  direction TEXT NOT NULL,
+  content TEXT NOT NULL,
+  mid TEXT UNIQUE,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX IF NOT EXISTS conversation ON inbox(user_id,id);
+CREATE TABLE IF NOT EXISTS journeys (
+  opening INTEGER PRIMARY KEY REFERENCES sent_logs(id),
+  account TEXT NOT NULL,
+  config TEXT NOT NULL,
+  variant TEXT NOT NULL DEFAULT 'A',
+  stage TEXT NOT NULL DEFAULT 'open',
+  branch INTEGER,
+  clicked_at INTEGER,
+  public_status TEXT,
+  gate_status TEXT,
+  error TEXT,
+  due INTEGER,
+  expires INTEGER,
+  link_key TEXT UNIQUE,
+  destination TEXT,
+  visited INTEGER
+);
+CREATE INDEX IF NOT EXISTS jobs_due ON journeys(due);
 
 CREATE TABLE IF NOT EXISTS login_limits (
   source TEXT PRIMARY KEY,

@@ -279,7 +279,7 @@
               ><div>
                 <div
                   class="group-label"
-                  x-show="n===0||n===3"
+                  x-show="n===0||n===4"
                   x-text="n===0?t('Çalışma alanı','Workspace'):t('Bağlantılar','Connections')"
                 ></div>
                 <button
@@ -377,7 +377,7 @@
                 ></p>
                 <p
                   x-show="tab==='rules'"
-                  x-text="t('Yorumlara gönderilecek özel mesajları yönet.','Manage private replies to comments.')"
+                  x-text="t('Akışlarını düzenle ve sonuçlarını izle.','Manage flows and track outcomes.')"
                 ></p>
                 <p
                   x-show="tab==='logs'"
@@ -508,6 +508,157 @@
                 </div>
               </div>
             </section>
+            <section x-show="tab==='inbox'" class="stack">
+              <div class="panel inset mail-grid">
+                <div class="list-side">
+                  <div class="row">
+                    <h3 x-text="t('Kişiler','Contacts')"></h3>
+                    <button class="icon" @click="go('inbox')" :aria-label="t('Yenile','Refresh')">
+                      <svg class="ic"><use href="#i-refresh" /></svg>
+                    </button>
+                  </div>
+                  <input
+                    type="search"
+                    x-model="query"
+                    :placeholder="t('Kişi, alan veya etiket ara','Find name, field or tag')"
+                  />
+                  <div class="people">
+                    <template x-for="p in people" :key="p.user_id">
+                      <button
+                        :class="{selected:person?.user_id===p.user_id}"
+                        @click="run(()=>openPerson(p))"
+                      >
+                        <b x-text="(p.stopped?'STOP · ':p.paused?'Ⅱ · ':'')+(p.username||p.user_id)"></b
+                        ><small x-text="p.last_message||p.tags"></small>
+                      </button>
+                    </template>
+                  </div>
+                  <div class="row">
+                    <button class="link" :disabled="!offset" @click="run(()=>loadPeople(offset-100))">
+                      ←</button
+                    ><small x-text="Math.floor(offset/100)+1"></small
+                    ><button
+                      class="link"
+                      :disabled="inbox.length!==100"
+                      @click="run(()=>loadPeople(offset+100))"
+                    >
+                      →
+                    </button>
+                  </div>
+                </div>
+                <div class="thread-side">
+                  <div class="empty" x-show="!person">
+                    <h3 x-text="t('Henüz konuşma yok','No conversations yet')"></h3>
+                    <p x-text="t('Yeni mesajlar burada görünecek.','New messages appear here.')"></p>
+                  </div>
+                  <template x-if="person"
+                    ><div class="stack">
+                      <div class="row">
+                        <h3 x-text="person.username?'@'+person.username:person.user_id"></h3>
+                        <span
+                          class="status"
+                          :class="person.paused||person.stopped?'pending':'sent'"
+                          x-text="person.stopped?'STOP':person.paused?t('Duraklatıldı','Paused'):t('Otomatik','Automatic')"
+                        ></span>
+                      </div>
+                      <div class="thread" x-ref="thread">
+                        <template x-for="(m,i) in messages" :key="i">
+                          <div :class="m.direction==='in'?'incoming':'outgoing'">
+                            <span x-text="m.content"></span
+                            ><small
+                              x-text="(m.direction==='auto'?'Auto · ':'')+stamp(m.created_at)"
+                            ></small></div
+                        ></template>
+                      </div>
+                      <form class="inline" @submit.prevent="personAction(true)">
+                        <input
+                          maxlength="1000"
+                          x-model="compose"
+                          required
+                          :disabled="!canSend"
+                          :placeholder="canSend?t('Yanıt yaz','Write a reply'):t('24 saatlik pencere kapalı veya STOP','Window closed or STOP')"
+                        /><button class="primary" :disabled="!canSend||busy">
+                          <span x-text="t('Gönder','Send')"></span>
+                        </button>
+                      </form>
+                      <label class="check"
+                        ><input
+                          type="checkbox"
+                          x-model="person.paused"
+                          :disabled="!!person.stopped" /><span
+                          x-text="t('Bu kişi için otomasyonları duraklat','Pause automation for this contact')"
+                        ></span
+                      ></label>
+                      <details>
+                        <summary x-text="t('Kişi bilgileri','Contact details')"></summary>
+                        <small x-text="person.email||'—'"></small
+                        ><label
+                          ><span x-text="t('Etiketler','Tags')"></span
+                          ><input x-model="person.tags" maxlength="500"
+                        /></label>
+                        <label
+                          ><span
+                            x-text="t('Özel alanlar · her satıra anahtar=değer','Fields · one key=value per line')"
+                          ></span
+                          ><textarea x-model="person.fields" maxlength="1000"></textarea>
+                        </label>
+                      </details>
+                      <button @click="personAction()" :disabled="busy">
+                        <span x-text="t('Kişiyi kaydet','Save contact')"></span>
+                      </button></div
+                  ></template>
+                </div>
+              </div>
+              <details class="panel">
+                <summary x-text="t('Google Sheets’e aktar','Export to Google Sheets')"></summary>
+                <form class="stack" @submit.prevent="sync()">
+                  <a
+                    href="https://github.com/hasanyahsitr/opendm/blob/main/docs/Sheets.md"
+                    target="_blank"
+                    rel="noopener"
+                    ><span x-text="t('Google Apps Script kurulumu','Google Apps Script setup')"></span>
+                    ↗</a
+                  >
+                  <label
+                    >Google Apps Script URL<input
+                      type="url"
+                      required
+                      x-model="sheetUrl"
+                      placeholder="https://script.google.com/macros/s/…/exec"
+                  /></label>
+                  <label
+                    ><span x-text="t('Tabloya özel aktarım anahtarı','Sheet export key')"></span
+                    ><input
+                      type="password"
+                      x-model="sheetKey"
+                      required
+                      minlength="20"
+                      autocomplete="off"
+                  /></label>
+                  <button :disabled="busy">
+                    <span x-text="t('Kişileri aktar','Export contacts')"></span>
+                  </button>
+                </form>
+              </details>
+            </section>
+            <section class="panel extensions" x-show="tab==='rules'">
+              <details>
+                <summary x-text="t('Meta araçları','Meta tools')"></summary>
+                <p
+                  x-text="t('Canlı yayın, sohbet başlangıçları ve DM bağlantıları için Meta panelinde live_comments, messaging_postbacks ve messaging_referral alanlarını aç. Sonra buradan abone ol.','Enable live_comments, messaging_postbacks and messaging_referral in Meta for live, starters and referral links, then subscribe here.')"
+                ></p>
+                <div class="inline">
+                  <button
+                    @click="integrate('fields')"
+                    :disabled="busy"
+                    x-text="dashboard.extensions?t('Abonelikleri yenile','Refresh subscriptions'):t('Ek alanlara abone ol','Subscribe to additional fields')"
+                  ></button>
+                  <button @click="integrate('starters')" :disabled="busy">
+                    <span x-text="t('Soruları yayımla (1–4)','Publish questions (1–4)')"></span>
+                  </button>
+                </div>
+              </details>
+            </section>
             <section x-show="tab==='rules'" class="panel inset">
               <div class="filters">
                 <label class="search field"
@@ -531,8 +682,23 @@
                     ></i>
                     <div>
                       <h3 x-text="rule.name"></h3>
+                      <template
+                        x-for="a in dashboard.insights.filter(x=>x.rule===rule.id)"
+                        :key="a.variant"
+                      >
+                        <p
+                          class="results"
+                          x-text="(rule.options.alternate?a.variant+' · ':'')+a.sent+' DM · '+a.taps+t(' hızlı yanıt · ',' replies · ')+a.clicks+t(' tıklama',' clicks')+(a.tracked?' · CTR '+Math.round(100*a.clicks/a.tracked)+'%':'')+' · '+a.replies+t(' yorum yanıtı',' public replies')"
+                        ></p>
+                      </template>
+                      <button
+                        class="link"
+                        x-show="rule.options.trigger==='ref'"
+                        @click="copy('https://ig.me/m/'+state.tested+'?ref='+rule.keywords)"
+                        x-text="t('DM bağlantısını kopyala','Copy DM link')"
+                      ></button>
                       <p
-                        x-text="(rule.media_id?'Media ID '+rule.media_id:t('Tüm gönderiler','All posts'))+' · '+(rule.button?t('2 adım','2 steps'):t('1 adım','1 step'))"
+                        x-text="(rule.media_id?'Media ID '+rule.media_id:rule.options.next?t('Sıradaki gönderi','Next post'):triggers[rule.options.trigger])+' · '+(rule.button?t('2 adım','2 steps'):t('1 adım','1 step'))"
                       ></p>
                       <div class="tags">
                         <template x-for="word in rule.keywords.split(',')"
@@ -587,16 +753,27 @@
             <section class="panel inset hooks" x-show="tab==='logs'">
               <div class="block-heading">
                 <h2 x-text="t('Son 20 webhook isteği','Last 20 webhook requests')"></h2>
-                <p x-text="t('POST /webhook · Yerel saat. Bu kayıtlarda yorum ve DM içerikleri saklanmaz.','POST /webhook · Local time. Comment and DM contents are not stored here.')"></p>
-                <p x-show="!dashboard.webhooks.length" x-text="t('Henüz istek yok. Yeni bir yorumdan sonra Yenile düğmesine bas.','No requests yet. Refresh after a new comment.')"></p>
+                <p
+                  x-text="t('POST /webhook · Yerel saat. Bu kayıtlarda yorum ve DM içerikleri saklanmaz.','POST /webhook · Local time. Comment and DM contents are not stored here.')"
+                ></p>
+                <p
+                  x-show="!dashboard.webhooks.length"
+                  x-text="t('Henüz istek yok. Yeni bir yorumdan sonra Yenile düğmesine bas.','No requests yet. Refresh after a new comment.')"
+                ></p>
               </div>
               <div class="hook-list">
                 <template x-for="hook in dashboard.webhooks" :key="hook.id">
                   <details class="hook">
                     <summary>
                       <time x-text="new Date(hook.created_at * 1000).toLocaleString(lang)"></time>
-                      <span class="status" :class="hook.http_status>=400 || ['send_error','process_error'].includes(hook.result) ? 'error' : hook.result==='sent' ? 'sent' : 'pending'" x-text="'HTTP ' + hook.http_status"></span>
-                      <strong x-text="hookLabel(hook.result==='signature' ? hook.signature : hook.result)"></strong>
+                      <span
+                        class="status"
+                        :class="hook.http_status>=400 || ['send_error','process_error'].includes(hook.result) ? 'error' : hook.result==='sent' ? 'sent' : 'pending'"
+                        x-text="'HTTP ' + hook.http_status"
+                      ></span>
+                      <strong
+                        x-text="hookLabel(hook.result==='signature' ? hook.signature : hook.result)"
+                      ></strong>
                     </summary>
                     <p x-text="'#'+hook.id+' · '+hook.bytes+' B · '+hookLabel(hook.signature)"></p>
                     <template x-for="(detail,i) in hook.details" :key="i">
@@ -651,6 +828,11 @@
                     :title="new Date(log.created_at*1000).toLocaleString(lang)"
                   ></time>
                   <span class="status" :class="log.status" x-text="status(log.status)"></span>
+                  <small
+                    style="grid-column: 1/-1"
+                    x-show="log.public_status||log.gate_status||['delay','reminded','reminder','cancelled'].includes(log.stage)"
+                    x-text="[log.public_status?t('Yorum · ','Comment · ')+status(log.public_status):'',log.gate_status?hookLabel(log.gate_status):'',['delay','reminded','reminder','cancelled'].includes(log.stage)?hookLabel(log.stage):''].filter(Boolean).join(' · ')"
+                  ></small>
                   <div class="err" x-show="log.error" x-text="log.error"></div></div
               ></template>
               <div class="empty" x-show="!rows.length">
@@ -739,11 +921,16 @@
                     x-text="t('Bilgiler D1’de AES-GCM ile şifrelenir.','Details are encrypted in D1 with AES-GCM.')"
                   ></p>
                   <label class="check" x-show="state.account">
-                    <input type="checkbox" x-model="secretOnly"
-                      @change="creds.account=state.account; creds.token=''; creds.secret=''" />
+                    <input
+                      type="checkbox"
+                      x-model="secretOnly"
+                      @change="creds.account=state.account; creds.token=''; creds.secret=''"
+                    />
                     <span x-text="t('Yalnızca App Secret güncelle','Update App Secret only')"></span>
                   </label>
-                  <p class="hint" x-show="secretOnly"
+                  <p
+                    class="hint"
+                    x-show="secretOnly"
                     x-text="t('Erişim anahtarı ve hesap korunur. Webhook’un bağlı olduğu Meta uygulamasında App settings → Basic → App Secret değerini kopyala.','Your token and account stay unchanged. Copy App settings → Basic → App Secret from the Meta app that sends webhooks.')"
                   ></p>
                   <label x-show="!secretOnly"
@@ -824,7 +1011,10 @@
                 </div>
                 <div x-show="step===4" class="stack">
                   <h2 x-text="t('Instagram bağlantısını test et','Test Instagram connection')"></h2>
-                  <p class="hint" x-text="t('Bu test yorum teslimini doğrulamaz. Yeni bir yorumdan sonra Mesaj geçmişi bölümündeki webhook kayıtlarını kontrol et.','This test does not verify comment delivery. After a new comment, check webhook requests in Message history.')"></p>
+                  <p
+                    class="hint"
+                    x-text="t('Bu test yorum teslimini doğrulamaz. Yeni bir yorumdan sonra Mesaj geçmişi bölümündeki webhook kayıtlarını kontrol et.','This test does not verify comment delivery. After a new comment, check webhook requests in Message history.')"
+                  ></p>
                   <p
                     x-text="t('Hesap, erişim anahtarına göre Instagram veya Facebook üzerinden kontrol edilir. Webhook doğrulandıysa comments ve messages abonelikleri etkinleşir.','Checks your account through Instagram or Facebook based on your token and enables comments and messages for the verified webhook.')"
                   ></p>
@@ -943,7 +1133,10 @@
         </div>
       </div>
       <dialog x-ref="editor" aria-labelledby="edit-title">
-        <form @submit.prevent="save()">
+        <form
+          @submit.prevent="save()"
+          @input.debounce.160ms="if(node===3)$refs.stream.scrollTop=$refs.stream.scrollHeight"
+        >
           <div class="row dialog-top">
             <h2
               id="edit-title"
@@ -959,89 +1152,484 @@
             </button>
           </div>
           <div class="edit-grid" x-ref="fields">
-            <div class="stack">
+            <div
+              class="stack flow-builder"
+              @invalid.capture="node=Number($event.target.closest('[data-node]')?.dataset.node||1);if(node===3)branchB=false"
+            >
               <label
-                ><span x-text="t('İsim','Name')"></span
+                ><span x-text="t('Otomasyon adı','Automation name')"></span
                 ><input
                   x-model="form.name"
                   maxlength="80"
                   :placeholder="t('Örn. Ürün kataloğu','e.g. Product catalog')"
                   required
               /></label>
-              <label
-                ><span x-text="t('Hedef','Target')"></span
-                ><select x-model.boolean="specific">
-                  <option value="false" x-text="t('Tüm gönderiler','All posts')"></option>
-                  <option value="true" x-text="t('Belirli gönderi','Specific post')"></option></select
-              ></label>
-              <label x-show="specific"
-                >Media ID<input required pattern="[0-9]+" x-model="form.media_id" :disabled="!specific"
-              /></label>
-              <label
-                ><span
-                  x-text="t('Tetikleyici kelimeler (virgülle ayır)','Keywords (comma-separated)')"
-                ></span
-                ><input
-                  required
-                  x-model="form.keywords"
-                  maxlength="500"
-                  :placeholder="t('katalog, bilgi','catalog, info')"
-              /></label>
-              <label
-                ><span x-text="t('Açılış DM metni','Opening DM')"></span
-                ><textarea
-                  x-model="form.opening"
-                  required
-                  maxlength="1000"
-                  :placeholder="t('Merhaba {username}!','Hello {username}!')"
-                ></textarea>
-              </label>
-              <label class="check"
-                ><input
-                  type="checkbox"
-                  x-model="two"
-                  @change="if($event.target.checked&&!form.button)form.button=t('Linki Gönder','Send link')" /><span
-                  x-text="t('Düğmeye basılınca ikinci mesajı gönder','Send follow-up on Quick Reply')"
-                ></span
-              ></label>
-              <div x-show="two" class="stack">
-                <label
-                  ><span x-text="t('Düğme','Button')"></span
-                  ><input x-model="form.button" :disabled="!two" required maxlength="20"
-                /></label>
-                <label
-                  ><span x-text="t('İkinci mesaj ve bağlantı','Follow-up and link')"></span
-                  ><textarea
-                    x-model="form.followup"
-                    :disabled="!two"
-                    required
-                    maxlength="1000"
-                  ></textarea>
-                </label>
+              <div class="path">
+                <section class="flow-node" data-node="1" :class="{expanded:node===1}">
+                  <button type="button" class="node-title" @click="setNode(1)" :aria-expanded="node===1">
+                    <i>01</i
+                    ><span
+                      ><b x-text="t('Tetikleyici','Trigger')"></b
+                      ><small x-show="node!==1" x-text="triggers[opts.trigger]"></small></span
+                    ><svg class="ic"><use href="#i-chevron"></use></svg>
+                  </button>
+                  <div class="stack node-body" x-show="node===1">
+                    <label
+                      ><span x-text="t('Ne zaman başlasın?','Start when')"></span
+                      ><select
+                        x-model="form.options.trigger"
+                        @change="form.options.any=false;form.keywords=''"
+                      >
+                        <template x-for="(title,key) in triggers"
+                          ><option :value="key" x-text="title" :selected="key===opts.trigger"></option
+                        ></template></select
+                    ></label>
+                    <div class="stack" x-show="opts.trigger==='comment'">
+                      <div class="segments">
+                        <template
+                          x-for="(item,key) in {all:t('Tümü','All posts'),post:t('Gönderi seç','Pick post'),next:t('Sıradaki','Next post')}"
+                        >
+                          <button
+                            type="button"
+                            :class="{selected:target===key}"
+                            @click="target=key"
+                            x-text="item"
+                          ></button
+                        ></template>
+                      </div>
+                      <p
+                        x-show="target==='next'"
+                        x-text="t('Kayıttan sonra yayımlanan ilk gönderiye bağlanır. Son 10 gönderi 5 dakikada bir ve yorum geldiğinde kontrol edilir.','Every 5 minutes and on comments, checks the latest 10 posts for the first published after saving.')"
+                      ></p>
+                      <div class="stack" x-show="target==='post'">
+                        <div class="row">
+                          <strong x-text="t('Son 10 gönderi','Last 10 posts')"></strong
+                          ><button type="button" class="link" @click="loadPosts()" :disabled="mediaBusy">
+                            <span x-text="t('Yenile','Refresh')"></span>
+                          </button>
+                        </div>
+                        <div class="media-pick">
+                          <template x-for="post in posts" :key="post.id">
+                            <button
+                              type="button"
+                              :class="{picked:form.media_id===post.id}"
+                              @click="form.media_id=post.id"
+                              :title="post.caption+' · '+post.date"
+                              :aria-label="post.caption||post.id"
+                              :aria-pressed="form.media_id===post.id"
+                            >
+                              <small x-text="post.type"></small
+                              ><img
+                                x-show="post.cover"
+                                :src="post.cover||null"
+                                alt=""
+                                @error="post.cover=''"
+                              /><i x-show="form.media_id===post.id">✓</i>
+                            </button></template
+                          >
+                        </div>
+                        <p
+                          x-show="!posts.length"
+                          x-text="mediaBusy?t('Yükleniyor…','Loading…'):t('Görsel yok. Media ID girebilirsin.','No previews. Enter a Media ID.')"
+                        ></p>
+                        <p
+                          x-show="chosen"
+                          x-text="chosen ? [chosen.type,new Date(chosen.date).toLocaleDateString(lang),chosen.caption].join(' · ') : ''"
+                        ></p>
+                        <label
+                          >Media ID<input
+                            required
+                            pattern="[0-9]+"
+                            x-model="form.media_id"
+                            :disabled="target!=='post'||opts.trigger!=='comment'"
+                        /></label>
+                      </div>
+                    </div>
+                    <div class="stack" x-show="words">
+                      <label class="check"
+                        ><input type="checkbox" x-model="form.options.any" /><span
+                          x-text="t('Tümünü eşleştir','Match any text')"
+                        ></span
+                      ></label>
+                      <label x-show="!opts.any"
+                        ><span x-text="t('Tetikleyici kelimeler','Keywords')"></span
+                        ><input
+                          x-model="form.keywords"
+                          maxlength="500"
+                          :disabled="!words||opts.any"
+                          required
+                          :placeholder="t('katalog, bilgi','catalog, info')"
+                      /></label>
+                      <label
+                        ><span x-text="t('Hariç tutulan kelimeler','Excluded words')"></span
+                        ><input
+                          x-model="form.options.exclude"
+                          maxlength="500"
+                          :placeholder="t('Virgülle ayır','Separate with commas')"
+                      /></label>
+                    </div>
+                    <label x-show="['starter','ref','ad'].includes(opts.trigger)"
+                      ><span
+                        x-text="opts.trigger==='starter'?t('Başlangıç sorusu','Question'):opts.trigger==='ref'?t('Kampanya kodu (harf, sayı, _ veya -)','Campaign code (letters, digits, _ or -)'):t('Reklam kimliği','Ad ID')"
+                      ></span>
+                      <input
+                        x-model="form.keywords"
+                        required
+                        :disabled="!['starter','ref','ad'].includes(opts.trigger)"
+                        :maxlength="opts.trigger==='ad'?40:80"
+                    /></label>
+                    <button
+                      type="button"
+                      class="ref-link"
+                      x-show="opts.trigger==='ref'"
+                      @click="copy(refLink)"
+                      x-text="refLink"
+                    ></button>
+                    <p
+                      class="hint"
+                      x-show="['live','starter','ref'].includes(opts.trigger)"
+                      x-text="t('Kaydettikten sonra Otomasyonlar → Meta araçları bölümünde ilgili alanları etkinleştir.','After saving, enable the appropriate fields under Automations → Meta tools.')"
+                    ></p>
+                  </div>
+                </section>
+                <section class="flow-node" data-node="2" :class="{expanded:node===2}">
+                  <button type="button" class="node-title" @click="setNode(2)" :aria-expanded="node===2">
+                    <i>02</i
+                    ><span
+                      ><b x-text="t('Açılış mesajı','Opening message')"></b
+                      ><small
+                        x-show="node!==2"
+                        x-text="form.opening||t('İlk DM metnini yaz','Write the first DM')"
+                      ></small></span
+                    ><svg class="ic"><use href="#i-chevron"></use></svg>
+                  </button>
+                  <div class="stack node-body" x-show="node===2">
+                    <label
+                      ><span x-text="t('Açılış DM metni','Opening DM')"></span
+                      ><textarea
+                        required
+                        maxlength="1000"
+                        x-model="form.opening"
+                        :placeholder="t('Merhaba {username}!','Hello {username}!')"
+                      ></textarea>
+                    </label>
+                    <label
+                      ><span x-text="t('A/B testi · ikinci sürüm','A/B test · variant B')"></span
+                      ><textarea
+                        x-model="form.options.alternate"
+                        maxlength="1000"
+                        :placeholder="t('İsteğe bağlı. Doldurursan dağılım %50 / %50.','Optional. Fill for a 50/50 split.')"
+                      ></textarea>
+                    </label>
+                    <div x-show="opts.trigger==='comment'">
+                      <label
+                        ><span
+                          x-text="t('Herkese açık yanıt · isteğe bağlı','Public reply · optional')"
+                        ></span
+                        ><textarea
+                          x-model="form.options.replies"
+                          maxlength="1500"
+                          :placeholder="t('DM’den gönderdim! 🙌','Sent you a DM! 🙌')"
+                        ></textarea>
+                      </label>
+                      <p
+                        x-text="t('İlk DM kabul edilince bir satır seçilir. En fazla 5 seçenek. Kapalı tutmak için boş bırak.','One random line after DM acceptance. Up to 5 options. Leave blank to disable.')"
+                      ></p>
+                    </div>
+                    <label class="check"
+                      ><input
+                        type="checkbox"
+                        x-model="two"
+                        @change="if($event.target.checked&&!form.button)form.button=t('Linki Gönder','Send link')" /><span
+                        x-text="t('Hızlı yanıtla devam et','Continue on Quick Reply')"
+                      ></span
+                    ></label>
+                    <button type="button" class="primary" x-show="two" @click="setNode(3)">
+                      <span x-text="t('Yanıtları düzenle','Set up replies')"></span>
+                    </button>
+                  </div>
+                </section>
+                <section class="flow-node" data-node="3" :class="{expanded:node===3}">
+                  <button type="button" class="node-title" @click="setNode(3)" :aria-expanded="node===3">
+                    <i>03</i
+                    ><span
+                      ><b x-text="t('Yanıt ve koşullar','Replies and conditions')"></b
+                      ><small
+                        x-show="node!==3"
+                        x-text="two?form.button:t('Tek mesaj','Single message')"
+                      ></small></span
+                    ><svg class="ic"><use href="#i-chevron"></use></svg>
+                  </button>
+                  <div class="stack node-body" x-show="node===3">
+                    <label class="check"
+                      ><input
+                        type="checkbox"
+                        x-model="two"
+                        @change="if($event.target.checked&&!form.button)form.button=t('Linki Gönder','Send link')" /><span
+                        x-text="t('İkinci adımı aç','Enable follow-up')"
+                      ></span
+                    ></label>
+                    <div x-show="two" class="stack">
+                      <div class="branches">
+                        <button
+                          type="button"
+                          :class="{selected:!branchB}"
+                          @click="branchB=false"
+                          x-text="form.button||t('İlk yol','First path')"
+                        ></button
+                        ><button
+                          type="button"
+                          :class="{selected:branchB}"
+                          @click="branchB=true"
+                          x-text="opts.choice||t('+ İkinci yol','+ Second path')"
+                        ></button>
+                      </div>
+                      <div class="stack" x-show="!branchB">
+                        <label
+                          ><span x-text="t('Düğme','Button')"></span
+                          ><input required :disabled="!two" x-model="form.button" maxlength="20"
+                        /></label>
+                        <label
+                          ><span x-text="t('İkinci mesaj ve bağlantı','Follow-up and link')"></span
+                          ><textarea
+                            required
+                            :disabled="!two"
+                            maxlength="1000"
+                            x-model="form.followup"
+                          ></textarea>
+                        </label>
+                      </div>
+                      <div class="stack" x-show="branchB">
+                        <label
+                          ><span x-text="t('Alternatif düğme','Alternative button')"></span
+                          ><input x-model="form.options.choice" maxlength="20"
+                        /></label>
+                        <label
+                          ><span x-text="t('Bu düğmenin mesajı','Reply for this choice')"></span
+                          ><textarea
+                            x-model="form.options.answer"
+                            maxlength="1000"
+                            :placeholder="t('İkinci yolu kaldırmak için iki alanı boşalt.','Clear both fields to remove this path.')"
+                          ></textarea>
+                        </label>
+                      </div>
+                      <label
+                        ><span
+                          x-text="t('Takip kontrolü · davet metni','Follow check · invitation')"
+                        ></span
+                        ><textarea
+                          x-model="form.options.gate"
+                          maxlength="1000"
+                          :placeholder="t('Boşsa kapalı. Örn. Takip edip tekrar kontrol et.','Leave blank to disable. Follow us and try again.')"
+                        ></textarea>
+                      </label>
+                      <label x-show="opts.gate"
+                        ><span x-text="t('Tekrar kontrol düğmesi','Recheck button')"></span
+                        ><input
+                          x-model="form.options.retry"
+                          maxlength="20"
+                          :placeholder="t('Tekrar kontrol et','Check again')"
+                      /></label>
+                      <label
+                        ><span x-text="t('E-posta toplama amacı','Purpose of email collection')"></span
+                        ><textarea
+                          x-model="form.options.email"
+                          maxlength="800"
+                          :placeholder="t('Boşsa kapalı. İzin ve GEÇ seçeneği otomatik eklenir.','Leave blank to disable. Consent and SKIP added automatically.')"
+                        ></textarea>
+                      </label>
+                      <label
+                        ><span x-text="t('Yanıtı geciktir · dakika','Delay reply · minutes')"></span
+                        ><input
+                          type="number"
+                          min="0"
+                          max="1380"
+                          step="5"
+                          x-model.number="form.options.delay"
+                      /></label>
+                    </div>
+                  </div>
+                </section>
+                <section class="flow-node" data-node="4" :class="{expanded:node===4}">
+                  <button type="button" class="node-title" @click="setNode(4)" :aria-expanded="node===4">
+                    <i>04</i
+                    ><span
+                      ><b x-text="t('Ölçüm ve hatırlatma','Tracking and reminder')"></b
+                      ><small
+                        x-show="node!==4"
+                        x-text="opts.track?t('Tıklama ölçümü açık','Tracking on'):t('İsteğe bağlı','Optional')"
+                      ></small></span
+                    ><svg class="ic"><use href="#i-chevron"></use></svg>
+                  </button>
+                  <div class="stack node-body" x-show="node===4">
+                    <label
+                      ><span x-text="t('Kişiye etiket ekle','Tag the contact')"></span
+                      ><input x-model="form.options.tag" maxlength="60"
+                    /></label>
+                    <label class="check"
+                      ><input type="checkbox" x-model="form.options.track" /><span
+                        x-text="t('Son mesajdaki ilk HTTPS bağlantısını ölç','Track the first HTTPS link in the final DM')"
+                      ></span
+                    ></label>
+                    <div class="stack" x-show="two&&opts.track">
+                      <label
+                        ><span
+                          x-text="t('Tıklamayana tek hatırlatma','One reminder if not clicked')"
+                        ></span
+                        ><textarea
+                          x-model="form.options.reminder"
+                          maxlength="1000"
+                          :placeholder="t('Bağlantıyı eklemek için {link} kullan.','Use {link} to include the link.')"
+                        ></textarea>
+                      </label>
+                      <label x-show="opts.reminder"
+                        ><span x-text="t('Kaç dakika sonra?','Minutes later')"></span
+                        ><input
+                          type="number"
+                          min="5"
+                          step="5"
+                          max="1380"
+                          :disabled="!two||!opts.track||!opts.reminder"
+                          x-model.number="form.options.minutes"
+                          required
+                      /></label>
+                      <p
+                        x-text="t('Görevler 5 dakikada bir çalışır. Toplam süre 24 saatten kısa olmalı.','Jobs run every 5 minutes. Total time must be under 24 hours.')"
+                      ></p>
+                    </div>
+                  </div>
+                </section>
               </div>
             </div>
             <div class="preview">
-              <h3 x-text="t('Mesaj önizlemesi','Message preview')"></h3>
-              <div class="phone">
+              <div class="row preview-title">
+                <h3 x-text="t('Canlı önizleme','Live preview')"></h3>
                 <div class="inline">
-                  <i class="insta"
-                    ><svg class="ic" aria-hidden="true"><use href="#i-instagram"></use></svg></i
-                  ><b x-text="state.tested?'@'+state.tested:'Instagram'"></b>
+                  <button
+                    type="button"
+                    class="link"
+                    x-show="opts.alternate"
+                    @click="variantB=!variantB"
+                    x-text="variantB?'B → A':'A → B'"
+                  ></button>
+                  <button
+                    type="button"
+                    class="icon"
+                    @click="phoneDark=!phoneDark"
+                    :aria-label="t('Telefon teması','Phone theme')"
+                  >
+                    <svg class="ic"><use :href="phoneDark?'#i-sun':'#i-moon'" /></svg>
+                  </button>
                 </div>
-                <p x-text="t('Deniz yorum yaptı','Deniz commented')"></p>
-                <div class="reply" x-text="form.keywords.split(',')[0]||t('katalog','catalog')"></div>
-                <div
-                  class="bubble"
-                  x-text="preview(form.opening)||t('Merhaba deniz!','Hello deniz!')"
-                ></div>
-                <template x-if="two"
-                  ><div class="stack">
-                    <div class="quick" x-text="form.button||t('Linki Gönder','Send link')"></div>
+              </div>
+              <div class="handset" :class="{night:phoneDark}">
+                <div class="glass">
+                  <div class="system-bar">
+                    <b>9:41</b><i></i
+                    ><svg width="52" height="14" viewBox="0 0 52 14" fill="currentColor">
+                      <path
+                        d="M0 11V8h2v3zm3 0V6h2v5zm3 0V4h2v7zm3 0V2h2v9zM14 5Q21 -1 28 5L26.6 6.5Q21 2 15.4 6.5ZM17 8Q21 4 25 8L23.5 9.4Q21 7 18.5 9.4ZM19.5 10.5Q21 9 22.5 10.5L21 12Z"
+                      />
+                      <rect
+                        x="31"
+                        y="2"
+                        width="18"
+                        height="10"
+                        rx="3"
+                        stroke="currentColor"
+                        fill="none"
+                      />
+                      <rect x="32.5" y="3.5" width="15" height="7" rx="1.6" />
+                      <path d="M50.5 5v4q3-2 0-4" />
+                    </svg>
+                  </div>
+                  <div class="ig-head">
+                    <svg class="ic"><use href="#i-back" /></svg>
+                    <div class="ig-avatar" x-text="(state.tested||'O')[0].toUpperCase()"></div>
+                    <div class="ig-name">
+                      <b x-text="state.tested||'OpenDM'"></b
+                      ><small x-text="t('İşletme sohbeti','Business chat')"></small>
+                    </div>
+                    <svg class="ic" viewBox="0 0 24 24">
+                      <path d="M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4q0 2-4 1A19 19 0 0 1 3 7q-1-4 1-4Z" />
+                    </svg>
+                    <svg class="ic" viewBox="0 0 24 24">
+                      <rect x="2" y="5" width="14" height="14" rx="4" />
+                      <path d="m16 10 6-4v12l-6-4" />
+                    </svg>
+                  </div>
+                  <div class="ig-stream" x-ref="stream">
+                    <div class="ig-profile">
+                      <div class="ig-avatar" x-text="(state.tested||'O')[0].toUpperCase()"></div>
+                      <b x-text="state.tested||'OpenDM'"></b><small>Instagram</small>
+                    </div>
+                    <time x-text="t('Bugün 09:41','Today 9:41 AM')"></time>
+                    <div class="ig-context" x-show="opts.trigger==='comment'">
+                      <img :src="chosen?.cover||null" x-show="chosen?.cover" alt="" />
+                      <small x-text="t('Yorumuna yanıt verdi','Replied to your comment')"></small
+                      ><span x-text="form.keywords.split(',')[0]||t('Bilgi','Info')"></span>
+                    </div>
                     <div
-                      class="bubble"
-                      x-text="preview(form.followup)||t('İkinci mesajın','Your follow-up')"
-                    ></div></div
-                ></template>
+                      class="ig-out"
+                      x-show="opts.trigger!=='comment'"
+                      x-text="form.keywords.split(',')[0]||triggers[opts.trigger]"
+                    ></div>
+                    <div
+                      class="ig-in"
+                      x-text="preview(variantB&&opts.alternate?opts.alternate:form.opening)||t('Merhaba deniz! 👋','Hello deniz! 👋')"
+                    ></div>
+                    <template x-if="two"
+                      ><div class="ig-replies">
+                        <button
+                          type="button"
+                          @click="branchB=false;setNode(3)"
+                          :class="{chosen:!branchB}"
+                          x-text="form.button||t('Linki Gönder','Send link')"
+                        ></button>
+                        <button
+                          type="button"
+                          x-show="opts.choice"
+                          @click="branchB=true;setNode(3)"
+                          :class="{chosen:branchB}"
+                          x-text="opts.choice"
+                        ></button></div
+                    ></template>
+                    <div x-show="two&&opts.gate" class="ig-in" x-text="opts.gate"></div>
+                    <div
+                      class="ig-out"
+                      x-show="two&&opts.gate"
+                      x-text="opts.retry||t('Tekrar kontrol et','Check again')"
+                    ></div>
+                    <div x-show="two&&opts.email" class="ig-in" x-text="opts.email"></div>
+                    <div
+                      x-show="two"
+                      class="ig-in"
+                      x-text="preview(branchB&&opts.choice?opts.answer:form.followup)||t('İkinci mesajın','Your follow-up')"
+                    ></div>
+                  </div>
+                  <div class="ig-composer">
+                    <i
+                      ><svg class="ic" viewBox="0 0 24 24">
+                        <rect x="2" y="6" width="20" height="15" rx="4" />
+                        <path d="m7 6 2-3h6l2 3" />
+                        <circle cx="12" cy="13" r="4" /></svg
+                    ></i>
+                    <span x-text="t('Mesaj...','Message...')"></span
+                    ><svg class="ic" viewBox="0 0 24 24">
+                      <rect x="9" y="2" width="6" height="13" rx="3" />
+                      <path d="M5 11a7 7 0 0 0 14 0M12 18v4" />
+                    </svg>
+                    <svg class="ic" viewBox="0 0 24 24">
+                      <rect x="3" y="3" width="18" height="18" rx="5" />
+                      <circle cx="9" cy="9" r="2" />
+                      <path d="m5 19 9-9 7 7" /></svg
+                    ><svg class="ic" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="9" />
+                      <use href="#i-plus" />
+                    </svg>
+                  </div>
+                  <div class="home-line"></div>
+                </div>
               </div>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import type { Context } from 'hono'
 import type { App } from './storage'
 import { validToken } from './oauth'
-import { Invalid, list, logs, save, stats, toggle } from './automations'
+import { Invalid, list, logs, save, stats, toggle, triggers } from './automations'
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26']
 const string = { type: 'string' }
@@ -31,6 +31,25 @@ const tools = [
         button: string,
         followup: string,
         active: flag,
+        options: object({
+          trigger: { type: 'string', enum: triggers },
+          exclude: string,
+          any: flag,
+          next: flag,
+          replies: string,
+          gate: string,
+          retry: string,
+          choice: string,
+          answer: string,
+          alternate: string,
+          tag: string,
+          email: string,
+          track: flag,
+          delay: { type: 'integer' },
+          reminder: string,
+          minutes: { type: 'integer' },
+          lang: { type: 'string', enum: ['tr', 'en'] },
+        }),
       },
       ['name', 'keywords', 'opening'],
     ),
@@ -114,7 +133,7 @@ export async function mcp(c: Context<App>) {
           ? params.protocolVersion
           : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'opendm', version: '0.1.0' },
+        serverInfo: { name: 'opendm', version: '0.2.0' },
       })
     case 'ping':
       return result({})

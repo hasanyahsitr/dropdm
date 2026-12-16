@@ -2,6 +2,8 @@ export type Detail = {
   event: 'messaging' | 'comments' | 'other' | 'entry'
   result: string
   idField?: 'id' | 'comment_id'
+  publicReply?: 'sent' | 'error'
+  mediaError?: boolean
   rule?: number
   log?: number
   graph?: 'instagram' | 'facebook'

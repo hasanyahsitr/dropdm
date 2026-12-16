@@ -1385,7 +1385,7 @@ dialog {
   color: var(--ink);
   margin: auto;
   padding: 0;
-  width: min(92%, 870px);
+  width: min(94%, 980px);
   max-height: 92dvh;
   overflow: auto;
 }
@@ -1421,7 +1421,7 @@ dialog::backdrop,
   overflow: auto;
   overscroll-behavior: contain;
   display: grid;
-  grid-template-columns: 1.25fr 1fr;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
 }
 .edit-grid > .stack,
 .preview {
@@ -1431,64 +1431,491 @@ dialog::backdrop,
   gap: 15px;
 }
 .preview {
-  background: var(--base);
-  text-align: center;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  background: radial-gradient(ellipse at 50% 45%, var(--track), var(--base) 73%);
+  padding: 12px 20px 22px;
 }
-.phone {
-  margin: 22px auto 0;
+.preview-title {
   max-width: 300px;
+  margin: 0 auto 12px;
+}
+.handset {
+  --screen: #fff;
+  --inkphone: #131316;
+  --sub: #68686e;
+  --pill: #f2f2f5;
+  --hair: #ebebef;
+  --igblue: #155ce4;
+  position: relative;
+  margin: auto;
+  width: min(100%, 292px, 31dvh);
+  min-width: min(100%, 240px);
+  aspect-ratio: 0.49;
+  border-radius: 15% / 7.35%;
+  padding: 7px;
+  background: linear-gradient(
+    128deg,
+    #747681,
+    #d4d5da 7%,
+    #676974 15%,
+    #24252a 31%,
+    #cccdd2 61%,
+    #555661 70%,
+    #25272b 82%,
+    #b2b3ba
+  );
+  box-shadow:
+    0 24px 34px -16px #090e275e,
+    0 4px 9px #11172c35,
+    inset 0 0 0 1px #3b3c43,
+    inset 0 0 0 2px #ffffff54,
+    inset 0 0 0 3px #272831,
+    inset 0 0 0 8px #08080a;
+}
+.handset:before,
+.handset:after {
+  content: '';
+  position: absolute;
+  top: 26%;
+  height: 10%;
+  width: 3px;
+  border-radius: 4px;
+  left: -2px;
+  background: linear-gradient(90deg, #56575e, #adaeb6, #545660);
+  box-shadow: 0 64px #64656a;
+}
+.handset:after {
+  left: auto;
+  right: -2px;
+  top: 34%;
+  height: 16%;
+  box-shadow: none;
+}
+.handset.night {
+  --screen: #0a0a0c;
+  --inkphone: #fafafa;
+  --sub: #a6a6ae;
+  --pill: #26262a;
+  --hair: #232326;
+  --igblue: #79acff;
+}
+.glass {
+  position: absolute;
+  inset: 7px;
+  border-radius: 13.5% / 6.6%;
+  background: var(--screen);
+  color: var(--inkphone);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-height: 344px;
-  padding: 18px;
-  border-radius: 25px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  font-size: 13px;
-  text-align: left;
-  overflow-wrap: anywhere;
-  box-shadow: var(--shadow);
+  font:
+    13px/1.32 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
 }
-.phone .inline {
-  padding-bottom: 15px;
-  border-bottom: 1px solid var(--line);
+.system-bar,
+.ig-head,
+.ig-composer {
+  display: flex;
+  align-items: center;
+  flex: none;
 }
-.phone .insta {
+.system-bar {
+  padding: 9px 7% 5px 9%;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.system-bar i {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #000;
+  width: 31%;
+  height: 21px;
+  border-radius: 20px;
+}
+.system-bar i:after {
+  content: '';
+  position: absolute;
+  right: 7px;
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #293956, #0b0e19 45%, #252630 80%);
+}
+.ig-head {
+  gap: 8px;
+  padding: 12px 10px 9px;
+  border-bottom: 1px solid var(--hair);
+}
+.ig-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
   width: 28px;
   height: 28px;
-  border-radius: 9px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8d4de9, #f13e7f 60%, #ffb742);
+  color: white;
+  font-weight: 700;
+  border: 2px solid var(--screen);
+  box-shadow: 0 0 0 1px #e6518e;
 }
-.phone .insta .ic {
-  width: 19px;
+.ig-name,
+.ig-composer span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.ig-name b,
+.ig-name small,
+.ig-profile small,
+.ig-stream time,
+.ig-context small {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.glass small,
+.ig-stream time {
+  color: var(--sub);
+  font-size: 10px;
+}
+.ig-stream {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  padding: 13px 11px;
+}
+.ig-stream > * {
+  flex: none;
+}
+.ig-profile,
+.ig-stream time {
+  text-align: center;
+  margin: 3px 0;
+}
+.ig-profile .ig-avatar {
+  width: 49px;
+  height: 49px;
+  font-size: 21px;
+  margin: 2px auto 7px;
+}
+.ig-context {
+  border-left: 2px solid var(--hair);
+  padding-left: 8px;
+  font-size: 11px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.ig-context img {
+  float: left;
+  width: 34px;
+  height: 39px;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-right: 8px;
+}
+.ig-in,
+.ig-out {
+  border-radius: 18px;
+  background: var(--pill);
+  padding: 9px 13px;
+  max-width: 83%;
+  align-self: flex-start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ig-out {
+  align-self: flex-end;
+  color: #fff;
+  background: linear-gradient(135deg, #8846f7, #4659ff);
+}
+.ig-replies {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.ig-replies button {
+  border-radius: 24px;
+  border: 1px solid var(--hair);
+  color: var(--igblue);
+  font-size: 12px;
+  padding: 6px 10px;
+  min-height: 30px;
+  background: var(--screen);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ig-replies button.chosen {
+  border-color: var(--igblue);
+}
+.ig-composer {
+  margin: 4px 8px 0;
+  gap: 7px;
+  border-radius: 32px;
+  background: var(--pill);
+  padding: 4px 9px 4px 4px;
+  color: var(--inkphone);
+}
+.ig-composer span {
+  color: var(--sub);
+  font-size: 12px;
+}
+.ig-composer i {
+  background: linear-gradient(#7b4bff, #2866fa);
+  color: white;
+  border-radius: 50%;
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+}
+.home-line {
+  height: 4px;
+  width: 34%;
+  background: var(--inkphone);
+  border-radius: 9px;
+  margin: 14px auto 6px;
+}
+.flow-node,
+.path {
+  position: relative;
+}
+.flow-node {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.flow-node.expanded {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.flow-node + .flow-node {
+  margin-top: 18px;
+}
+.flow-node + .flow-node:before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 30px;
+  border-left: 2px dashed var(--track);
   height: 19px;
 }
-.phone p {
+.node-title {
+  background: none;
+  width: 100%;
+  border: 0;
+  justify-content: flex-start;
+  padding: 13px 14px;
+  text-align: left;
+}
+.node-title i {
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 10px;
   font-size: 12px;
-  text-align: center;
+  padding: 8px;
+  font-style: normal;
 }
-.reply,
-.bubble,
-.quick {
-  max-width: 90%;
-  padding: 9px 14px;
-  border-radius: 16px;
+.node-title span {
+  flex: 1;
+  min-width: 0;
+}
+.node-title b,
+.node-title small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.node-title small {
+  color: var(--muted);
+  font-weight: 400;
+  margin-top: 3px;
+}
+.expanded .node-title svg {
+  transform: rotate(90deg);
+}
+.node-body {
+  padding: 5px 16px 16px;
+}
+.node-body p,
+.extensions p,
+.results {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.segments,
+.branches {
+  display: flex;
+  gap: 4px;
+  border-radius: 12px;
+  padding: 4px;
+  background: var(--base);
+}
+.segments button,
+.branches button {
+  flex: 1;
+  min-width: 0;
+  padding: 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  border-color: transparent;
+  background: transparent;
+}
+.segments button.selected,
+.branches button.selected {
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.media-pick {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.media-pick button {
+  position: relative;
+  padding: 0;
+  aspect-ratio: 4/5;
+  overflow: hidden;
+  background: var(--base);
+  white-space: normal;
+  font-size: 10px;
+}
+.media-pick img {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+.media-pick .picked {
+  outline: 2px solid var(--fill);
+  outline-offset: 1px;
+}
+.media-pick i {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  background: var(--fill);
+  color: white;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+}
+.ref-link {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.extensions {
+  margin-bottom: 14px;
+  padding: 15px 22px;
+}
+.extensions p,
+details form {
+  margin: 12px 0;
+}
+.extensions .inline {
+  flex-wrap: wrap;
+}
+summary {
+  cursor: pointer;
+}
+.mail-grid {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+}
+.list-side,
+.thread-side {
+  min-width: 0;
+  padding: 20px;
+}
+.list-side {
+  border-right: 1px solid var(--line);
+}
+.people {
+  max-height: 480px;
+  overflow-y: auto;
+  margin: 10px 0;
+}
+.people button {
+  width: 100%;
+  border: none;
+  align-items: flex-start;
+  flex-direction: column;
+  text-align: left;
+  margin-bottom: 3px;
+}
+.people small,
+.people b {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.people small {
+  color: var(--muted);
+}
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  height: 340px;
+  overflow-y: auto;
+  background: var(--base);
+  border-radius: 14px;
+  padding: 15px;
+}
+.thread > div {
+  max-width: 80%;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-.reply {
-  background: var(--hover);
+  border-radius: 16px;
+  padding: 10px 15px;
   align-self: flex-start;
+  background: var(--card);
 }
-.bubble {
-  background: linear-gradient(115deg, #8248eb, #3854ec);
+.thread .outgoing {
   align-self: flex-end;
+  background: var(--fill);
   color: white;
 }
-.quick {
-  color: var(--accent);
-  border: 1px solid var(--track);
-  font-weight: 600;
-  align-self: center;
+.thread small {
+  display: block;
+  opacity: 0.8;
+  font-size: 11px;
+  margin-top: 5px;
+}
+@media (max-width: 900px) {
+  .preview {
+    position: static;
+  }
+  .mail-grid {
+    grid-template-columns: 100%;
+  }
+  .people {
+    max-height: 152px;
+  }
+  .list-side {
+    border: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .handset {
+    width: min(100%, 274px);
+  }
 }
 @media (max-width: 1150px) {
   .workspace {

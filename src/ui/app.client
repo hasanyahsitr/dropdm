@@ -12,6 +12,24 @@ const blank = () => ({
   button: '',
   followup: '',
   active: true,
+  options: {
+    trigger: 'comment',
+    exclude: '',
+    any: false,
+    next: 0,
+    replies: '',
+    gate: '',
+    retry: '',
+    alternate: '',
+    choice: '',
+    answer: '',
+    email: '',
+    tag: '',
+    track: false,
+    delay: 0,
+    minutes: 0,
+    reminder: '',
+  },
 })
 function panel() {
   return {
@@ -29,6 +47,7 @@ function panel() {
       return [
         ['home', 'grid', this.t('Genel bakış', 'Overview')],
         ['rules', 'bolt', this.t('Otomasyonlar', 'Automations')],
+        ['inbox', 'chat', this.t('Gelen kutusu', 'Inbox')],
         ['logs', 'history', this.t('Mesaj geçmişi', 'Message history')],
         ['setup', 'instagram', this.t('Instagram kurulumu', 'Instagram setup')],
         ['mcp', 'plug', this.t('AI’a bağla (MCP)', 'Connect AI (MCP)')],
@@ -150,20 +169,41 @@ function panel() {
     result: null,
     tab: 'setup',
     step: 1,
-    dashboard: { stats: {}, rules: [], logs: [], webhooks: [] },
+    dashboard: { insights: [], stats: {}, rules: [], logs: [], webhooks: [] },
     hookLabel(code) {
       const labels = {
+        invited: ['Takip daveti gönderildi', 'Follow invitation sent'],
+        unknown: ['Takip bilgisi okunamadı', 'Follow status unavailable'],
+        not_following: ['Takip etmiyor', 'Not following'],
+        following: ['Takip ediyor', 'Following'],
+        paused: ['Kişi duraklatıldı', 'Contact paused'],
+        expired: ['Mesajlaşma süresi doldu', 'Messaging window expired'],
+        email: ['E-posta izni istendi', 'Email consent requested'],
+        email_wait: ['E-posta veya GEÇ bekleniyor', 'Awaiting email or SKIP'],
+        delay: ['Zamanlandı', 'Scheduled'],
+        reminder: ['Hatırlatma planlandı', 'Reminder scheduled'],
+        reminded: ['Hatırlatma gönderildi', 'Reminder sent'],
+        cancelled: ['İptal edildi', 'Cancelled'],
         unchecked: ['İmza kontrol edilemedi', 'Signature unchecked'],
         verified: ['İmza geçerli', 'Valid signature'],
         missing: ['İmza başlığı yok', 'Missing signature header'],
         malformed: ['İmza biçimi hatalı', 'Malformed signature'],
-        mismatch: ['İmza uyuşmadı. App Secret değerini kontrol et.', 'Signature mismatch. Check the app secret.'],
+        mismatch: [
+          'İmza uyuşmadı. App Secret değerini kontrol et.',
+          'Signature mismatch. Check the app secret.',
+        ],
         no_account: ['Hesap ayarları okunamadı', 'Account settings unavailable'],
         json: ['Geçersiz JSON', 'Invalid JSON'],
-        envelope: ['Instagram nesnesi veya entry dizisi geçersiz', 'Invalid Instagram object or entry array'],
+        envelope: [
+          'Instagram nesnesi veya entry dizisi geçersiz',
+          'Invalid Instagram object or entry array',
+        ],
         pending: ['İşlem sonucu bekleniyor', 'Awaiting result'],
         empty: ['Olay yok', 'No events'],
-        account_mismatch: ['entry.id bağlı hesapla eşleşmedi', 'entry.id does not match the connected account'],
+        account_mismatch: [
+          'entry.id bağlı hesapla eşleşmedi',
+          'entry.id does not match the connected account',
+        ],
         unsupported: ['Desteklenmeyen olay', 'Unsupported event'],
         no_value: ['Yorum verisi yok', 'Missing comment value'],
         comment_id: ['Yorum kimliği eksik veya geçersiz', 'Missing or invalid comment ID'],
@@ -187,6 +227,8 @@ function panel() {
     eventInfo(d) {
       return [
         d.event,
+        d.publicReply && this.t('Yorum yanıtı · ', 'Public reply · ') + this.status(d.publicReply),
+        d.mediaError && this.t('Gönderiler alınamadı', 'Media unavailable'),
         d.idField && 'value.' + d.idField,
         d.rule && this.t('Otomasyon #', 'Rule #') + d.rule,
         d.log && this.t('Mesaj #', 'Message #') + d.log,
@@ -194,10 +236,168 @@ function panel() {
         d.metaStatus && 'Meta HTTP ' + d.metaStatus,
         d.code && this.t('Kod ', 'Code ') + d.code + (d.subcode ? '/' + d.subcode : ''),
         this.hookLabel(d.result),
-      ].filter(Boolean).join(' · ')
+      ]
+        .filter(Boolean)
+        .join(' · ')
     },
     form: blank(),
-    specific: false,
+    target: 'all',
+    posts: [],
+    mediaBusy: false,
+    mediaFail: false,
+    node: 1,
+    branchB: false,
+    variantB: false,
+    phoneDark: true,
+    inbox: [],
+    person: null,
+    messages: [],
+    query: '',
+    compose: '',
+    offset: 0,
+    sheetUrl: '',
+    sheetKey: '',
+    get triggers() {
+      return {
+        comment: this.t('Gönderi veya Reels yorumu', 'Post or Reel comment'),
+        dm: this.t('DM anahtar kelimesi', 'DM keyword'),
+        default: this.t('Varsayılan DM yanıtı', 'Default DM reply'),
+        story: this.t('Hikâye yanıtı', 'Story reply'),
+        mention: this.t('Hikâyede bahsetme', 'Story mention'),
+        starter: this.t('Sohbet başlangıcı', 'Conversation starter'),
+        ref: this.t('DM bağlantısı', 'DM link'),
+        live: this.t('Canlı yayın yorumu', 'Live comment'),
+        ad: this.t('Reklam', 'Ad'),
+      }
+    },
+    get opts() {
+      return this.form.options
+    },
+    get words() {
+      return ['comment', 'live', 'story', 'dm'].includes(this.opts.trigger)
+    },
+    get chosen() {
+      return this.target === 'post' && this.opts.trigger === 'comment'
+        ? this.posts.find((p) => p.id === this.form.media_id)
+        : null
+    },
+    get refLink() {
+      return (
+        'https://ig.me/m/' +
+        (this.state.tested || 'username') +
+        '?ref=' +
+        encodeURIComponent(this.form.keywords)
+      )
+    },
+    get people() {
+      return this.inbox.filter((p) =>
+        [p.username, p.tags, p.user_id, p.email, p.fields]
+          .join(' ')
+          .toLowerCase()
+          .includes(this.query.trim().toLowerCase()),
+      )
+    },
+    get canSend() {
+      return this.person && !this.person.stopped && this.person.last_in > Date.now() / 1000 - 86400
+    },
+    async loadPosts() {
+      if (this.mediaBusy || !this.state.account) return
+      this.mediaBusy = true
+      this.mediaFail = false
+      try {
+        this.posts = (await this.api('media')).posts
+      } catch {
+        this.mediaFail = true
+        this.posts = []
+      } finally {
+        this.mediaBusy = false
+      }
+    },
+    setNode(n) {
+      this.node = n
+      this.$nextTick(() => {
+        this.$refs.stream.scrollTop = n >= 3 ? this.$refs.stream.scrollHeight : 0
+      })
+      this.$nextTick(() => {
+        const el = this.$refs.fields.querySelector('[data-node="' + n + '"]')
+        this.$refs.fields.scrollTop +=
+          el.getBoundingClientRect().top - this.$refs.fields.getBoundingClientRect().top - 18
+      })
+    },
+    async loadPeople(offset = 0) {
+      this.offset = offset
+      this.inbox = await this.api('contacts?offset=' + offset)
+      const person = this.inbox.find((p) => p.user_id === this.person?.user_id) || this.inbox[0]
+      if (person) await this.openPerson(person)
+      else {
+        this.person = null
+        this.messages = []
+      }
+    },
+    async openPerson(p) {
+      this.person = { ...p }
+      this.compose = ''
+      this.messages = await this.api('contacts/' + p.user_id)
+      this.$nextTick(() => {
+        if (this.$refs.thread) this.$refs.thread.scrollTop = this.$refs.thread.scrollHeight
+      })
+    },
+    personAction(send = false) {
+      return this.run(async () => {
+        const p = this.person
+        await this.api(
+          'contacts/' + p.user_id,
+          send ? 'POST' : 'PATCH',
+          send ? { text: this.compose } : { paused: !!p.paused, tags: p.tags, fields: p.fields },
+        )
+        await this.loadPeople(this.offset)
+        this.toast(this.t('Tamamlandı', 'Done'))
+      })
+    },
+    integrate(action) {
+      const prompt =
+        action === 'starters'
+          ? this.t(
+              'Meta’daki mevcut sohbet başlangıçlarını etkin sorularınla değiştir?',
+              'Replace existing Meta conversation starters with active questions?',
+            )
+          : this.t(
+              'Meta’da comments, messages, live_comments, messaging_postbacks ve messaging_referral alanlarını etkinleştir?',
+              'Subscribe to comments, messages, live_comments, messaging_postbacks and messaging_referral on Meta?',
+            )
+      if (!confirm(prompt)) return
+      return this.run(async () => {
+        await this.api('integrations', 'POST', { action })
+        await this.refresh()
+        this.toast(this.t('Meta onayladı', 'Confirmed by Meta'))
+      })
+    },
+    sync() {
+      if (
+        !confirm(
+          this.t(
+            'Mesajları reddetmeyen kişilerin kimlik, kullanıcı adı, etiket, özel alan ve izinli e-postalarını bu Google Sheets adresine gönder?',
+            'Send IDs, usernames, tags, fields and opted-in emails of non-stopped contacts to this Google Sheets deployment?',
+          ),
+        )
+      )
+        return
+      return this.run(async () => {
+        let offset = 0,
+          count
+        try {
+          do {
+            count = (
+              await this.api('sheets', 'POST', { url: this.sheetUrl, key: this.sheetKey, offset })
+            ).count
+            offset += count
+          } while (count === 500)
+          this.toast(offset + this.t(' kişi aktarıldı', ' contacts exported'))
+        } finally {
+          this.sheetKey = ''
+        }
+      })
+    },
     two: false,
     key: '',
     client: 'Cursor',
@@ -283,6 +483,7 @@ function panel() {
               'Check the fields. STOP and DURDUR are reserved.',
             ),
           }[e.message] ||
+            (e.message.startsWith('Meta ') ? e.message : '') ||
             this.t('İşlem başarısız. Bağlantıyı kontrol et.', 'Request failed. Check your connection.'),
           true,
         )
@@ -335,6 +536,7 @@ function panel() {
       if (!this.state.tested || location.pathname === '/setup') this.nav('setup')
       else {
         await this.refresh()
+        if (location.hash === '#inbox') await this.loadPeople()
         this.nav(
           this.menu.some((row) => row[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'home',
         )
@@ -396,13 +598,21 @@ function panel() {
     go(tab = 'home') {
       return this.run(async () => {
         if (['home', 'rules', 'logs'].includes(tab)) await this.refresh()
+        if (tab === 'inbox') await this.loadPeople(this.tab === 'inbox' ? this.offset : 0)
         this.nav(tab)
       })
     },
     edit(rule) {
-      this.form = rule ? { ...rule, active: !!rule.active } : blank()
+      this.form = rule
+        ? { ...rule, options: { ...blank().options, ...rule.options }, active: !!rule.active }
+        : blank()
       this.two = !!this.form.button
-      this.specific = !!this.form.media_id
+      this.target = this.form.media_id ? 'post' : this.opts.next ? 'next' : 'all'
+      this.node = 1
+      this.branchB = this.variantB = false
+      this.phoneDark = this.isDark
+      if (this.opts.any) this.form.keywords = ''
+      this.loadPosts()
       this.notice = ''
       this.$refs.editor.showModal()
       this.$refs.fields.scrollTop = 0
@@ -410,7 +620,16 @@ function panel() {
     save() {
       return this.run(async () => {
         const { id, ...data } = this.form
-        if (!this.specific) data.media_id = ''
+        data.options = {
+          ...data.options,
+          next: this.target === 'next',
+          lang: data.options.lang || this.lang,
+        }
+        if (this.target !== 'post') data.media_id = ''
+        if (!this.words) data.options.any = false
+        if (!data.options.track || !this.two) data.options.reminder = ''
+        if (!data.options.reminder) data.options.minutes = 0
+        if (!data.options.delay) data.options.delay = 0
         if (!this.two) data.button = data.followup = ''
         await this.api('automations' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', data)
         this.$refs.editor.close()

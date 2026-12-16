@@ -2,7 +2,11 @@ import { Hono, type Context } from 'hono'
 import { getSignedCookie, setSignedCookie, deleteCookie } from 'hono/cookie'
 import { type App, init, get, set, random, digest, equal, saveAccount, readAccount } from './storage'
 import { activity, field, Invalid, list, logs, numeric, save, stats, toggle } from './automations'
-import { testConnection, webhook } from './meta'
+import { testConnection, graph, media, describe } from './graph'
+import { contacts, editContact, manual, thread, sheets, insights } from './contacts'
+import { runJobs } from './flows'
+import type { Env } from './storage'
+import { webhook, bindNext } from './meta'
 import { recentWebhooks } from './webhook-log'
 import { mcp } from './mcp'
 import oauth, { authorize } from './oauth'
@@ -34,7 +38,7 @@ app.use('*', async (c, next) => {
   c.header('Referrer-Policy', 'no-referrer')
   c.header(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "default-src 'self'; script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.cdninstagram.com https://*.fbcdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   )
   if (!c.env.ADMIN_PASSWORD || c.env.ADMIN_PASSWORD.length < 16)
     return c.text('Cloudflare → Settings → Secrets → ADMIN_PASSWORD (min. 16)', 503)
@@ -128,6 +132,69 @@ app.post('/api/test', async (c) => {
   if (!account) throw new Invalid()
   return c.json(await testConnection(c.env, account, hook(c)))
 })
+app.get('/api/media', async (c) => {
+  const auth = await readAccount(c.env)
+  if (!auth) throw new Invalid()
+  try {
+    return c.json({ posts: await media(auth) })
+  } catch (e) {
+    return c.json({ error: describe(e) }, 502)
+  }
+})
+app.post('/api/integrations', async (c) => {
+  const auth = await readAccount(c.env)
+  if (!auth) throw new Invalid()
+  const { action } = await input(c)
+  try {
+    if (action === 'fields') {
+      const fields = 'comments,messages,live_comments,messaging_postbacks,messaging_referral'
+      const res = await graph(auth, auth.account + '/subscribed_apps?subscribed_fields=' + fields, {})
+      if (!res.success) return c.json({ error: 'Meta' }, 502)
+      await set(c.env.DB, 'subscriptions', fields)
+    } else if (action === 'starters') {
+      const starters = (await list(c.env.DB, true)).filter((r) => r.options.trigger === 'starter')
+      if (!starters.length || starters.length > 4) throw new Invalid()
+      const call_to_actions = starters.map((r) => ({ question: r.keywords, payload: 'starter_' + r.id }))
+      const res = await graph(auth, auth.account + '/messenger_profile', {
+        platform: 'instagram',
+        ice_breakers: [{ call_to_actions }],
+      })
+      if (!res.success && res.result !== 'success') return c.json({ error: 'Meta' }, 502)
+    } else throw new Invalid()
+    return c.json({ ok: true })
+  } catch (e) {
+    if (e instanceof Invalid) throw e
+    return c.json({ error: describe(e) }, 502)
+  }
+})
+app.get('/api/contacts', async (c) => {
+  const offset = Number(c.req.query('offset') || 0)
+  if (!Number.isSafeInteger(offset) || offset < 0) throw new Invalid()
+  return c.json(await contacts(c.env.DB, offset))
+})
+app.get('/api/contacts/:user', async (c) => c.json(await thread(c.env.DB, c.req.param('user'))))
+app.patch('/api/contacts/:user', async (c) => {
+  await editContact(c.env.DB, c.req.param('user'), await input(c))
+  return c.json({ ok: true })
+})
+app.post('/api/contacts/:user', async (c) => {
+  await manual(c.env, c.req.param('user'), await input(c))
+  return c.json({ ok: true })
+})
+app.post('/api/sheets', async (c) => c.json(await sheets(c.env.DB, await input(c))))
+app.get('/r/:key', async (c) => {
+  const key = c.req.param('key')
+  if (!/^[a-f0-9]{32}$/.test(key)) return c.notFound()
+  const bot = /bot|crawler|spider|preview|facebookexternalhit|facebookcatalog|meta-external|slurp/i.test(
+    c.req.header('user-agent') || '',
+  )
+  const query =
+    c.req.method === 'GET' && !bot && !c.req.header('Purpose') && !c.req.header('Sec-Purpose')
+      ? 'UPDATE journeys SET visited=coalesce(visited,unixepoch()) WHERE link_key=? RETURNING destination'
+      : 'SELECT destination FROM journeys WHERE link_key=?'
+  const url = await c.env.DB.prepare(query).bind(key).first<string>('destination')
+  return url?.startsWith('https://') ? c.redirect(url) : c.notFound()
+})
 app.get('/api/dashboard', async (c) => {
   const db = c.env.DB
   const [rules, totals, recent, days, webhooks] = await Promise.all([
@@ -142,6 +209,8 @@ app.get('/api/dashboard', async (c) => {
     stats: totals,
     logs: recent,
     webhooks,
+    insights: await insights(db),
+    extensions: !!(await get(db, 'subscriptions')),
     days,
     today: new Date().toISOString().slice(0, 10),
   })
@@ -186,4 +255,22 @@ app.get('/webhook', async (c) => {
 })
 app.post('/webhook', webhook)
 app.all('/mcp', mcp)
-export default app
+export default {
+  fetch: app.fetch,
+  async scheduled(_event: ScheduledController, env: Env) {
+    await init(env.DB)
+    const url = await get(env.DB, 'verified')
+    if (!url) return
+    const origin = new URL(url).origin
+    await runJobs(env, origin)
+    const db = env.DB
+    if (
+      await db
+        .prepare("SELECT 1 FROM automations WHERE active=1 AND json_extract(options,'$.next')>0 LIMIT 1")
+        .first()
+    ) {
+      const auth = await readAccount(env)
+      if (auth) await bindNext({ db, auth, origin }, await list(db, true))
+    }
+  },
+}

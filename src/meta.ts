@@ -1,203 +1,172 @@
-import { get, set, type Account, type Env, hmac, equal, random, readAccount } from './storage'
+import { type Account, hmac, equal, readAccount, digest, random } from './storage'
 import { record, finish, type Detail, type Receipt } from './webhook-log'
-import { matches, normalize, type Rule } from './automations'
+import { matches, normalize, list, type Rule } from './automations'
+import { valid, blocked, remember, touch, now } from './contacts'
+import { type Session, startFlow, continueFlow } from './flows'
+import { media } from './graph'
 import type { Context } from 'hono'
 import type { App } from './storage'
-
-class MetaError extends Error {}
-const describe = (error: unknown) =>
-  error instanceof MetaError ? error.message : 'Meta connection failed'
-const usesInstagramGraph = (auth: Account) => auth.token.startsWith('IGA')
-
-async function graph(auth: Account, path: string, body?: unknown, trace?: Detail) {
-  if (trace) trace.graph = usesInstagramGraph(auth) ? 'instagram' : 'facebook'
-  const base = usesInstagramGraph(auth)
-    ? 'https://graph.instagram.com/v22.0'
-    : 'https://graph.facebook.com/v22.0'
-  const res = await fetch(base + '/' + path, {
-    method: body ? 'POST' : 'GET',
-    headers: { Authorization: 'Bearer ' + auth.token, 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(8000),
-  })
-  if (trace) trace.metaStatus = res.status
-  const data = await res.json<{
-    error?: { code?: number; error_subcode?: number; message?: string }
-    username?: string
-    id?: string
-    account_type?: string
-    success?: boolean
-    message_id?: string
-  }>()
-  if (!res.ok || data.error) {
-    if (trace && typeof data.error?.code === 'number') trace.code = data.error.code
-    if (trace && typeof data.error?.error_subcode === 'number') trace.subcode = data.error.error_subcode
-    const msg = (data.error?.message || res.statusText)
-      .replaceAll(auth.token, '***')
-      .replaceAll(auth.secret, '***')
-    throw new MetaError(('Meta ' + (data.error?.code || res.status) + ' · ' + msg).slice(0, 300))
-  }
-  return data
-}
-export async function testConnection(env: Env, auth: Account, url: string) {
-  const verified = (await get(env.DB, 'verified')) === url
-  let username,
-    type,
-    subscribed = false,
-    error
-  await env.DB.prepare("DELETE FROM settings WHERE key='tested'").run()
-  try {
-    const instagram = usesInstagramGraph(auth)
-    const profile = await graph(
-      auth,
-      instagram ? 'me?fields=id,username,account_type' : auth.account + '?fields=id,username',
-    )
-    username = profile.username
-    type = profile.account_type
-    if (!username || !profile.id || (instagram && !type)) throw new MetaError('Profile incomplete')
-    if (String(profile.id) !== auth.account) throw new MetaError('Instagram Account ID mismatch')
-    if (verified) {
-      const result = await graph(
-        auth,
-        auth.account + '/subscribed_apps?subscribed_fields=comments,messages',
-        {},
-      )
-      subscribed = result.success === true
-      if (subscribed) await set(env.DB, 'tested', username)
-    }
-  } catch (e) {
-    error = describe(e)
-  }
-  return { username, type, verified, subscribed, error, ok: verified && subscribed && !error }
-}
 
 type Value = {
   id?: string
   comment_id?: string
   text?: string
   from?: { id?: string; username?: string }
-  media?: { id?: string }
+  media?: { id?: string; ad_id?: string }
 }
+type Referral = { ad_id?: string; ref?: string }
 type Event = {
   sender?: { id?: string }
-  message?: { is_echo?: boolean; text?: string; quick_reply?: { payload?: string } }
+  timestamp?: number
+  referral?: Referral
+  postback?: { payload?: string; title?: string; mid?: string; referral?: Referral }
+  message?: {
+    is_echo?: boolean
+    text?: string
+    mid?: string
+    quick_reply?: { payload?: string }
+    referral?: Referral
+    reply_to?: { story?: unknown }
+    attachments?: { type: string }[]
+  }
 }
-type Change = { field?: string; value?: Value }
+type Change = { field?: string; value?: Value & Event }
 type Entry = Change & { id: string; changes?: Change[]; messaging?: Event[] }
-type Log = {
-  id: number
-  automation_id: number
-  user_id: string
-  username: string
-  comment_id: string
-  followup: string
-  payload: string
-}
-const valid = (s: unknown): s is string => typeof s === 'string' && /^\d{1,40}$/.test(s)
 const stopped = (event: Event) =>
   typeof event.message?.text === 'string' &&
   ['stop', 'durdur'].includes(normalize(event.message.text.trim()))
-async function send(db: D1Database, auth: Account, log: Log, trace: Detail, opening?: Rule) {
-  trace.log = log.id
-  trace.rule = log.automation_id
-  const text = (opening?.opening ?? log.followup).replaceAll('{username}', () => log.username)
-  const message = opening?.button
-    ? { text, quick_replies: [{ content_type: 'text', title: opening.button, payload: log.payload }] }
-    : { text }
-  let error = null
-  try {
-    const response = await graph(
-      auth,
-      auth.account + '/messages',
-      {
-        recipient: opening ? { comment_id: log.comment_id } : { id: log.user_id },
-        message,
-      },
-      trace,
-    )
-    if (!response.message_id) throw new MetaError('Missing message_id')
-  } catch (e) {
-    error = describe(e)
+
+export async function bindNext(ctx: Session, rules: Rule[]) {
+  const pending = rules.filter((r) => r.options.next && !r.media_id)
+  if (!pending.length) return
+  const posts = await media(ctx.auth)
+  for (const r of pending) {
+    const start = r.options.next
+    const post = posts
+      .filter((m) => Date.parse(m.date) > 1000 * start)
+      .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[0]
+    if (!post) continue
+    const row = await ctx.db
+      .prepare(
+        `UPDATE automations SET media_id=?,options=json_set(options,'$.next',0)
+       WHERE id=? AND media_id IS NULL AND json_extract(options,'$.next')=? RETURNING media_id`,
+      )
+      .bind(post.id, r.id, start)
+      .first<{ media_id: string }>()
+    if (row) {
+      r.media_id = row.media_id
+      r.options.next = 0
+    }
   }
-  await db
-    .prepare('UPDATE sent_logs SET status=?,error=?,created_at=unixepoch() WHERE id=?')
-    .bind(error ? 'error' : 'sent', error, log.id)
-    .run()
-  return error ? 'send_error' : 'sent'
 }
 
-async function comment(db: D1Database, auth: Account, v: Value, trace: Detail) {
+async function comment(ctx: Session, v: Value, live: boolean, trace: Detail) {
   const user = v.from?.id
   const key = valid(v.comment_id) ? 'comment_id' : 'id'
   const commentId = v[key]
   if (!valid(commentId)) return 'comment_id'
   trace.idField = key
   if (!valid(user)) return 'from_id'
-  if (user === auth.account) return 'self'
-  if (typeof v.text !== 'string' || !v.text.trim()) return 'no_text'
-  const media = valid(v.media?.id) ? v.media.id : ''
-  const rules = await db
-    .prepare('SELECT * FROM automations WHERE active=1 ORDER BY media_id IS NULL,id')
-    .all<Rule>()
-  if (!rules.results.length) return 'inactive'
-  const targets = rules.results.filter((r) => !r.media_id || r.media_id === media)
+  if (user === ctx.auth.account) return 'self'
+  const text = typeof v.text === 'string' ? v.text : ''
+  const id = valid(v.media?.id) ? v.media.id : ''
+  const ad = v.media?.ad_id
+  const rules = (await list(ctx.db, true)).filter(
+    (r) =>
+      r.options.trigger === (live ? 'live' : 'comment') ||
+      (!live && r.options.trigger === 'ad' && r.keywords === ad),
+  )
+  if (!rules.length) return 'inactive'
+  if (!live)
+    await bindNext(ctx, rules).catch(() => {
+      trace.mediaError = true
+    })
+  const targets = rules.filter((r) => !r.options.next && (!r.media_id || r.media_id === id))
   if (!targets.length) return 'media'
-  const rule = targets.find((r) => matches(r, media, v.text!))
-  if (!rule) return 'keyword'
-  trace.rule = rule.id
-  // Reserve before making the external request. Never retry an uncertain delivery.
-  const row = await db
-    .prepare(
-      `
-    INSERT OR IGNORE INTO sent_logs(automation_id,automation_name,comment_id,user_id,username,step,payload,followup)
-    SELECT ?,?,?,?,?,1,?,? WHERE NOT EXISTS(SELECT 1 FROM opt_outs WHERE user_id=?)
-    RETURNING *
-  `,
-    )
-    .bind(
-      rule.id,
-      rule.name,
-      commentId,
-      user,
-      typeof v.from?.username === 'string' ? v.from.username : '',
-      rule.button ? 'odm_' + random() : null,
-      rule.followup,
-      user,
-    )
-    .first<Log>()
-  if (row) return send(db, auth, row, trace, rule)
-  return (await db.prepare('SELECT 1 FROM opt_outs WHERE user_id=?').bind(user).first())
-    ? 'opt_out'
-    : 'duplicate'
+  targets.sort(
+    (a, b) =>
+      Number(!!b.media_id) - Number(!!a.media_id) || Number(!!a.options.any) - Number(!!b.options.any),
+  )
+  const rule =
+    targets.find((r) => r.options.trigger === 'ad') ||
+    targets.find((r) => (text.trim() || r.options.any) && matches(r, id, text))
+  if (!rule) return text.trim() ? 'keyword' : 'no_text'
+  return startFlow(
+    ctx,
+    rule,
+    user,
+    typeof v.from?.username === 'string' ? v.from.username : '',
+    commentId,
+    true,
+    trace,
+  )
 }
 
-async function reply(db: D1Database, auth: Account, event: Event, trace: Detail) {
-  const user = event.sender?.id,
-    payload = event.message?.quick_reply?.payload
-  if (!event.message || event.message.is_echo || user === auth.account) return 'ignored'
+async function reply(ctx: Session, e: Event, trace: Detail) {
+  const { db, auth } = ctx,
+    user = e.sender?.id,
+    msg = e.message,
+    post = e.postback
+  if ((!msg && !post && !e.referral) || msg?.is_echo || user === auth.account) return 'ignored'
   if (!valid(user)) return 'from_id'
-  if (stopped(event)) {
-    await db.prepare('INSERT OR IGNORE INTO opt_outs(user_id) VALUES(?)').bind(user).run()
+  const text = typeof msg?.text === 'string' ? msg.text.trim() : ''
+  if (stopped(e)) {
+    await db.batch([
+      db.prepare('INSERT OR IGNORE INTO opt_outs(user_id) VALUES(?)').bind(user),
+      db
+        .prepare(
+          "UPDATE journeys SET stage='cancelled',due=NULL WHERE opening IN(SELECT id FROM sent_logs WHERE user_id=?) AND (due IS NOT NULL OR stage IN ('email','retry'))",
+        )
+        .bind(user),
+    ])
     return 'stop'
   }
-  if (typeof payload !== 'string' || !payload) return 'ignored'
-  const row = await db
-    .prepare(
-      `
-    INSERT OR IGNORE INTO sent_logs(automation_id,automation_name,comment_id,user_id,username,step,followup)
-    SELECT l.automation_id,l.automation_name,l.comment_id,l.user_id,l.username,2,l.followup
-    FROM sent_logs l JOIN automations a ON a.id=l.automation_id
-    WHERE a.active=1 AND l.user_id=? AND l.payload=? AND l.step=1 AND l.status='sent'
-    AND NOT EXISTS(SELECT 1 FROM opt_outs WHERE user_id=?)
-    RETURNING *
-  `,
-    )
-    .bind(user, payload, user)
-    .first<Log>()
-  return row ? send(db, auth, row, trace) : 'no_reply'
+  const time = Number(e.timestamp)
+  const instant = time > 0 ? Math.min(now(), Math.floor(time > 1e11 ? time / 1000 : time)) : now()
+  const mid = msg?.mid || post?.mid
+  const referral = e.referral || msg?.referral || post?.referral
+  const status = await blocked(db, user)
+  if (status === 'opt_out') return status
+  const mention =
+    Array.isArray(msg?.attachments) && msg.attachments.some((a) => a?.type === 'story_mention')
+  const content = text || post?.title || (mention ? '[Story @]' : referral ? '[Ref]' : '[…]')
+  await touch(db, user, '', msg || post ? instant : 0)
+  const fresh = await remember(db, user, 'in', content, typeof mid === 'string' ? mid : undefined)
+  if (!fresh) return 'duplicate'
+  if (status) return status
+  if (instant <= now() - 86400) return 'expired'
+  const payload = msg?.quick_reply?.payload || post?.payload
+  if (typeof payload === 'string' && payload.startsWith('odm_'))
+    return (await continueFlow(ctx, user, payload, text, instant, trace)) || 'no_reply'
+  if (msg?.quick_reply?.payload) return 'ignored'
+  if (text) {
+    const result = await continueFlow(ctx, user, '', text, instant, trace)
+    if (result) return result
+  }
+  const rules = await list(db, true)
+  const pick = (trigger: string) =>
+    rules
+      .filter((r) => r.options.trigger === trigger)
+      .sort((a, b) => Number(!!a.options.any) - Number(!!b.options.any))
+  const match = (trigger: string) => pick(trigger).find((r) => matches(r, '', text))
+  let rule: Rule | undefined
+  if (referral?.ad_id) rule = pick('ad').find((r) => r.keywords === referral.ad_id)
+  if (!rule && referral?.ref) rule = pick('ref').find((r) => r.keywords === referral.ref)
+  if (!rule && post) rule = pick('starter').find((r) => post.payload === 'starter_' + r.id)
+  if (!rule && mention) rule = match('mention')
+  if (!rule && msg?.reply_to?.story) rule = match('story')
+  if (!rule && text) rule = match('dm') || match('default')
+  if (!rule) return 'ignored'
+  const source = 'dm:' + (await digest(user + ':' + (mid || String(e.timestamp || random()))))
+  const name = await db
+    .prepare('SELECT username FROM contacts WHERE user_id=?')
+    .bind(user)
+    .first<string>('username')
+  return startFlow(ctx, rule, user, name || '', source, false, trace)
 }
 
-async function processEntries(db: D1Database, auth: Account, entries: Entry[], id: number | null) {
+async function processEntries(ctx: Session, entries: Entry[], id: number | null) {
+  const { db, auth } = ctx
   const details: Detail[] = []
   async function run(event: Detail['event'], action: (trace: Detail) => Promise<string>) {
     const trace: Detail = { event, result: 'process_error' }
@@ -216,18 +185,32 @@ async function processEntries(db: D1Database, auth: Account, entries: Entry[], i
       else own.push(entry)
     }
     // Apply every opt-out before any possible delivery in the same batch.
-    const events = own.flatMap((e) => (Array.isArray(e.messaging) ? e.messaging : [])).filter(Boolean)
+    const messages = ['messages', 'messaging_postbacks', 'messaging_referral', 'messaging_referrals']
+    const events = own
+      .flatMap((e) => [
+        ...(Array.isArray(e.messaging) ? e.messaging : []),
+        ...(messages.includes(e.field || '') && e.value ? [e.value] : []),
+        ...(Array.isArray(e.changes)
+          ? e.changes.filter((c) => messages.includes(c?.field || '') && c?.value).map((c) => c.value!)
+          : []),
+      ])
+      .filter(Boolean)
     for (const event of [...events.filter(stopped), ...events.filter((e) => !stopped(e))]) {
-      await run('messaging', (trace) => reply(db, auth, event, trace))
+      await run('messaging', (trace) => reply(ctx, event, trace))
     }
     for (const entry of own) {
       const changes =
         Array.isArray(entry.changes) && entry.changes.length ? entry.changes : entry.field ? [entry] : []
       if (!changes.length && !entry.messaging?.length) details.push({ event: 'entry', result: 'empty' })
       for (const change of changes) {
-        if (change?.field !== 'comments') details.push({ event: 'other', result: 'unsupported' })
+        if (messages.includes(change?.field || '')) continue
+        if (change?.field !== 'comments' && change?.field !== 'live_comments')
+          details.push({ event: 'other', result: 'unsupported' })
         else if (!change.value) details.push({ event: 'comments', result: 'no_value' })
-        else await run('comments', (trace) => comment(db, auth, change.value!, trace))
+        else
+          await run('comments', (trace) =>
+            comment(ctx, change.value!, change.field === 'live_comments', trace),
+          )
       }
     }
   } catch {
@@ -238,7 +221,8 @@ async function processEntries(db: D1Database, auth: Account, entries: Entry[], i
 
 // V8 exposes the exact source for numeric IDs, including values larger than 2^53.
 function preserveIds(key: string, value: unknown, context?: { source?: string }) {
-  if ((key !== 'id' && key !== 'comment_id') || typeof value !== 'number') return value
+  if ((key !== 'id' && key !== 'comment_id' && key !== 'ad_id') || typeof value !== 'number')
+    return value
   return context?.source ?? (Number.isSafeInteger(value) ? String(value) : '')
 }
 
@@ -276,8 +260,7 @@ export async function webhook(c: Context<App>) {
     const id = await record(db, receipt, 200, 'pending')
     c.executionCtx.waitUntil(
       processEntries(
-        db,
-        auth,
+        { db, auth, origin: new URL(c.req.url).origin },
         envelopes.flatMap((e) => e.entry),
         id,
       ),

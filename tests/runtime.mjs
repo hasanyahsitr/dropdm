@@ -4,6 +4,9 @@ import { readdirSync } from 'node:fs'
 
 export const password = randomUUID()
 export const calls = []
+export const publicCalls = []
+export const following = new Map()
+export const exported = []
 export const mockToken = 'IGA' + randomUUID()
 export const facebookToken = 'EAA' + randomUUID()
 export const otherToken = 'other-' + randomUUID()
@@ -21,6 +24,10 @@ export function start() {
       d1Databases: ['DB'],
       outboundService: async (req) => {
         const url = new URL(req.url)
+        if (url.hostname === 'script.google.com') {
+          exported.push(await req.json())
+          return new Response('OK')
+        }
         const bearer = req.headers.get('Authorization')
         const instagram = bearer === 'Bearer ' + mockToken
         const facebook = [facebookToken, otherToken].some((token) => bearer === 'Bearer ' + token)
@@ -41,9 +48,38 @@ export function start() {
         if (
           url.pathname === '/v22.0/123/subscribed_apps' &&
           req.method === 'POST' &&
-          url.searchParams.get('subscribed_fields') === 'comments,messages'
+          [
+            'comments,messages',
+            'comments,messages,live_comments,messaging_postbacks,messaging_referral',
+          ].includes(url.searchParams.get('subscribed_fields'))
         )
           return Response.json({ success: true })
+        if (url.pathname === '/v22.0/123/media' && url.searchParams.get('limit') === '10') {
+          return Response.json({
+            data: Array.from({ length: 10 }, (_, i) => ({
+              id: String(1999 - i),
+              timestamp: new Date(Date.now() + (i ? -1 : 1) * 60000).toISOString(),
+              caption: 'Example ' + i,
+              media_type: 'VIDEO',
+              media_product_type: 'REELS',
+              thumbnail_url: 'https://test.cdninstagram.com/test.jpg',
+              media_url: 'https://test.cdninstagram.com/video.mp4',
+            })),
+          })
+        }
+        if (url.pathname === '/v22.0/123/messenger_profile' && req.method === 'POST') {
+          const body = await req.json()
+          return Response.json({ success: !!body.ice_breakers[0].call_to_actions[0].payload })
+        }
+        if (url.pathname.endsWith('/replies')) {
+          publicCalls.push({ path: url.pathname, body: await req.json() })
+          return url.pathname.includes('799')
+            ? Response.json({ error: { code: 10, message: 'Denied' } }, { status: 403 })
+            : Response.json({ id: '124' })
+        }
+        if (url.searchParams.get('fields') === 'is_user_follow_business') {
+          return Response.json({ is_user_follow_business: following.get(url.pathname.split('/').pop()) })
+        }
         if (url.pathname === '/v22.0/123/messages' && req.method === 'POST') {
           const data = await req.json()
           calls.push(data)

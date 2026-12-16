@@ -2,7 +2,17 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac, createHash, randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { start, calls, password, mockToken, facebookToken, otherToken } from './runtime.mjs'
+import {
+  start,
+  calls,
+  publicCalls,
+  exported,
+  following,
+  password,
+  mockToken,
+  facebookToken,
+  otherToken,
+} from './runtime.mjs'
 
 const mf = start()
 after(() => mf.dispose())
@@ -385,7 +395,8 @@ test('Webhook history explains silent skips and keeps just 20 redacted receipts'
     [comment('603', '604', 'örnek', '333'), 'media'],
     [comment('604', '605', 'özel metin'), 'keyword'],
     [comment('605', '81'), 'opt_out'],
-    [dm('81', 'özel mesaj'), 'ignored'],
+    [dm('81', 'özel mesaj'), 'opt_out'],
+    [dm('8800', 'özel mesaj'), 'ignored'],
   ]) {
     assert.equal(await event(entry), 200)
     assert.equal((await finished()).result, reason)
@@ -415,4 +426,215 @@ test('App Secret update keeps the same account and token and changes only the ac
   const row = await finished()
   assert.equal(row.result, 'sent')
   assert.equal(row.details[0].graph, 'facebook')
+})
+
+const create = (options, other = {}) =>
+  api('automations', 'POST', { name: 'Flow', keywords: 'gönder', opening: 'Hi', options, ...other }, 201)
+const emit = async (entry) => {
+  assert.equal(await event(entry), 200)
+  const row = await finished()
+  assert.notEqual(row.result, 'process_error')
+  return row.result
+}
+const inbound = (user, data) => ({
+  messaging: [{ sender: { id: user }, timestamp: Date.now(), ...data }],
+})
+const twoStep = { button: 'Send', followup: 'Visit https://example.com/book' }
+
+test('Post picker, next post binding, exclusions, random public response and tracking', async () => {
+  await api('account', 'POST', { account: '123', secret, token: facebookToken })
+  const { posts } = await api('media')
+  assert.equal(posts.length, 10)
+  assert.equal(posts[0].cover, 'https://test.cdninstagram.com/test.jpg')
+  const rule = await create(
+    {
+      trigger: 'comment',
+      next: true,
+      any: true,
+      exclude: 'sakın',
+      replies: 'Gönderdim!\nDM',
+      track: true,
+      alternate: 'B https://example.com/book',
+      tag: 'interested',
+    },
+    { opening: 'A https://example.com/book' },
+  )
+  assert.equal(await emit(comment('720', '711', 'sakın', '1999')), 'keyword')
+  assert.equal((await api('dashboard')).rules[0].media_id, '1999')
+  assert.equal(await emit(comment('721', '711', 'hello', '1999')), 'sent')
+  assert.equal(publicCalls.length, 1)
+  assert.equal(publicCalls[0].path, '/v22.0/721/replies')
+  assert.ok(['Gönderdim!', 'DM'].includes(publicCalls[0].body.message))
+  assert.equal(await emit(comment('722', '711', 'hello', '1999')), 'duplicate')
+  assert.equal(publicCalls.length, 1)
+  const path = new URL(calls.at(-1).message.text.split(' ')[1]).pathname
+  assert.match(path, /^\/r\//)
+  await request(path, 'GET', undefined, { 'User-Agent': 'facebookexternalhit/1.1' })
+  const stats = async () => (await api('dashboard')).insights.find((a) => a.rule === rule.id)
+  assert.equal((await stats()).clicks, 0)
+  assert.equal((await request(path)).headers.get('Location'), 'https://example.com/book')
+  await request(path)
+  assert.equal((await stats()).clicks, 1)
+  assert.equal(await emit(comment('799', '712', 'hello', '1999')), 'sent')
+  const log = (await api('dashboard')).logs[0]
+  assert.equal(log.public_status, 'error')
+  assert.equal(log.status, 'sent')
+  await api('automations/' + rule.id, 'DELETE')
+})
+
+test('Follow check allows just one invitation and retry, handles unknown profile and preserves branch', async () => {
+  const r = await create(
+    { trigger: 'comment', gate: 'Follow us', choice: 'Other', answer: 'Other link' },
+    twoStep,
+  )
+  following.set('730', false)
+  assert.equal(await emit(comment('730', '730', 'gönder')), 'sent')
+  const payload = calls.at(-1).message.quick_replies[1].payload
+  assert.equal(await emit(dm('730', 'Other', payload)), 'invited')
+  const retry = calls.at(-1).message.quick_replies[0].payload
+  assert.equal(await emit(dm('730', 'Other', payload)), 'no_reply')
+  following.set('730', true)
+  assert.equal(await emit(dm('730', 'Check', retry)), 'sent')
+  assert.equal(calls.at(-1).message.text, 'Other link')
+  assert.equal(await emit(dm('730', 'Check', retry)), 'no_reply')
+  await emit(comment('731', '731', 'gönder'))
+  const prev = calls.length
+  assert.equal(await emit(dm('731', 'Click', calls.at(-1).message.quick_replies[0].payload)), 'unknown')
+  assert.equal(calls.length, prev)
+  await api('automations/' + r.id, 'DELETE')
+})
+
+test('DM, story, mention, starter, referral, ads, live and fallback routing + pause and inbox', async () => {
+  const rules = {}
+  for (const trigger of ['dm', 'story', 'mention', 'starter', 'ref', 'ad', 'live', 'default']) {
+    rules[trigger] = await create(
+      { trigger },
+      { keywords: trigger === 'ad' ? '808' : trigger === 'ref' ? 'book' : 'fiyat', opening: trigger },
+    )
+  }
+  await api('integrations', 'POST', { action: 'fields' })
+  await api('integrations', 'POST', { action: 'starters' })
+  const live = comment('748', '748', 'fiyat')
+  live.changes[0].field = 'live_comments'
+  for (const [name, entry] of [
+    ['dm', inbound('741', { message: { text: 'FİYAT', mid: 'dm1' } })],
+    ['story', inbound('742', { message: { text: 'fiyat', reply_to: { story: { id: '333' } } } })],
+    ['mention', inbound('743', { message: { attachments: [{ type: 'story_mention' }] } })],
+    ['starter', inbound('744', { postback: { payload: 'starter_' + rules.starter.id } })],
+    ['ref', inbound('745', { referral: { ref: 'book' } })],
+    ['ad', inbound('746', { message: { text: 'hi' }, referral: { ad_id: '808' } })],
+    ['default', dm('747', 'merhaba')],
+    ['live', live],
+  ]) {
+    assert.equal(await emit(entry), 'sent', name)
+    assert.equal(calls.at(-1).message.text, name)
+  }
+  assert.equal((await api('contacts/741'))[0].content, 'FİYAT')
+  await api('contacts/741', 'PATCH', { paused: true, tags: 'lead', fields: 'City=İzmir' })
+  assert.equal(await emit(dm('741', 'hey')), 'paused')
+  await api('contacts/741', 'POST', { text: 'Manual reply' })
+  assert.equal((await api('contacts/741')).at(-1).direction, 'manual')
+  await emit(dm('741', 'STOP'))
+  await api('contacts/741', 'POST', { text: 'No' }, 400)
+  await api('sheets', 'POST', { url: 'https://wrong.example/exec', key: randomUUID(), offset: 0 }, 400)
+  await api('sheets', 'POST', {
+    url: 'https://script.google.com/macros/s/test/exec',
+    key: randomUUID(),
+    offset: 0,
+  })
+  assert.ok(!exported[0].rows.some((r) => r.user_id === '741'))
+  assert.ok(exported[0].rows.some((r) => r.user_id === '742'))
+  for (const rule of Object.values(rules)) await api('automations/' + rule.id, 'DELETE')
+})
+
+test('Email consent, delayed reply and one reminder only in an open window without a click', async () => {
+  const r = await create(
+    {
+      trigger: 'dm',
+      email: 'Join our list?',
+      track: true,
+      delay: 5,
+      minutes: 10,
+      reminder: 'Remember {link}',
+    },
+    twoStep,
+  )
+  for (const user of ['760', '761', '762']) {
+    assert.equal(await emit(dm(user, 'gönder')), 'sent')
+    assert.equal(await emit(dm(user, 'Send', calls.at(-1).message.quick_replies[0].payload)), 'email')
+    assert.equal(await emit(dm(user, user === '760' ? 'test@example.org' : 'GEÇ')), 'delay')
+  }
+  const people = await api('contacts')
+  assert.equal(people.find((p) => p.user_id === '760').email, 'test@example.org')
+  assert.equal(people.find((p) => p.user_id === '761').email, null)
+  await emit(dm('762', 'DURDUR'))
+  const run = async () => {
+    await db.prepare('UPDATE journeys SET due=unixepoch()-1 WHERE due IS NOT NULL').run()
+    const worker = await mf.getWorker()
+    await worker.scheduled({ cron: '*/5 * * * *' })
+    await sleep(200)
+  }
+  const before = calls.length
+  await run()
+  assert.equal(calls.length, before + 2)
+  const click = calls.slice(before).find((c) => c.recipient.id === '760')
+  await request(new URL(click.message.text.split(' ')[1]).pathname)
+  await run()
+  await run()
+  assert.equal(calls.length, before + 3)
+  assert.equal(calls.at(-1).recipient.id, '761')
+  assert.match(calls.at(-1).message.text, /^Remember https:/)
+  await api('automations/' + r.id, 'DELETE')
+})
+
+test('v0.1 migration preserves existing rules, including active flags and keywords', async () => {
+  const old = start()
+  try {
+    const d = await old.getD1Database('DB')
+    await d
+      .prepare(
+        'CREATE TABLE automations (id INTEGER PRIMARY KEY,name TEXT,media_id TEXT,keywords TEXT,opening TEXT,button TEXT,followup TEXT,active INTEGER)',
+      )
+      .run()
+    await d
+      .prepare("INSERT INTO automations VALUES(2,'Existing',NULL,'TESTDM','Hello',NULL,NULL,1)")
+      .run()
+    const res = await old.dispatchFetch(base + '/')
+    assert.equal(res.status, 200)
+    const row = await d.prepare('SELECT keywords,active,options FROM automations WHERE id=2').first()
+    assert.deepEqual(row, { keywords: 'TESTDM', active: 1, options: '{}' })
+  } finally {
+    await old.dispose()
+  }
+})
+
+test('Old messages, paused rules and expired scheduled sends stay blocked', async () => {
+  const rule = await create({ trigger: 'dm', delay: 5 }, twoStep)
+  const old = inbound('900', { message: { text: 'gönder' }, timestamp: Date.now() - 86401000 })
+  const before = calls.length
+  assert.equal(await emit(old), 'expired')
+  assert.equal(calls.length, before)
+  for (const user of ['901', '902']) {
+    await emit(dm(user, 'gönder'))
+    assert.equal(await emit(dm(user, 'Send', calls.at(-1).message.quick_replies[0].payload)), 'delay')
+  }
+  await db
+    .prepare(
+      "UPDATE journeys SET due=unixepoch()-1,expires=unixepoch()-1 WHERE stage='delay' AND opening IN(SELECT id FROM sent_logs WHERE user_id='901')",
+    )
+    .run()
+  await (await mf.getWorker()).scheduled({ cron: '*/5 * * * *' })
+  await api('automations/' + rule.id, 'PATCH', { active: false })
+  await db.prepare("UPDATE journeys SET due=unixepoch()-1 WHERE stage='delay'").run()
+  await (await mf.getWorker()).scheduled({ cron: '*/5 * * * *' })
+  assert.equal(calls.length, before + 2)
+  assert.equal(
+    await db
+      .prepare(
+        "SELECT count(*) AS n FROM journeys WHERE stage='cancelled' AND opening IN(SELECT id FROM sent_logs WHERE automation_id=?)",
+      )
+      .bind(rule.id)
+      .first('n'),
+    2,
+  )
 })

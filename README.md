@@ -14,6 +14,16 @@ The panel starts in your device's light or dark theme. Use the sun or moon in th
 
 Search automations by name, keyword or media ID. The editor previews the opening DM and optional follow-up with a sample username. Previewing a message does not send it.
 
+## What's new in v0.2
+
+- **Automations** supports post and Reel comments, live comments, DM keywords and fallback, story replies and mentions, conversation starters, referral links and ads. Each user gets one opening per rule. DM keyword matches take precedence over fallback.
+- Pick from the latest ten posts, enter a media ID or bind to the next post. The next-post check looks for the first new item among the latest ten on comments and every five minutes. Match any text or exclude comma-separated terms.
+- Add a second opening for a randomized 50/50 A/B test. Add up to five lines for a public reply. One line is picked at random only after Meta accepts the opening DM.
+- Branch on up to two Quick Replies. Optional follow checks allow one invitation and one retry. An unknown status stops delivery. Specify why you collect email so recipients can consent or type SKIP. Delays and one non-click reminder require interaction and expire after 24 hours. A five-minute cron drains up to three jobs per run, so busy queues can delay delivery.
+- Optional tracking redirects the first HTTPS link of the final message. CTR counts unique visited links over tracked deliveries. Known preview bots are filtered, but visits do not prove human engagement. Cards separate opening DMs, Quick Replies, clicks and public replies. Global totals count opening and second DMs.
+- **Inbox** keeps the latest 50 incoming texts and OpenDM messages per person starting at upgrade. Content, email, tags and custom fields are stored in D1. Save a per-contact pause for human takeover. Manual replies require an open 24-hour window. STOP and DURDUR override delivery. Optional [Google Sheets export](docs/Sheets.md) requires confirmation.
+- **Meta tools** requires the corresponding [webhook fields](https://developers.facebook.com/documentation/instagram-platform/webhooks/fields) in your Meta app. Enable `live_comments`, `messaging_postbacks` and `messaging_referral` before subscribing. Publishing one to four active starters replaces existing questions. Ad triggers depend on an incoming `ad_id`. Availability varies by login type and permissions.
+
 ## Five-minute setup
 
 Allow about five minutes with your accounts and permissions ready. Meta onboarding, review and deployment times vary. You need GitHub, Cloudflare, Meta for Developers and an Instagram Business or Creator account.

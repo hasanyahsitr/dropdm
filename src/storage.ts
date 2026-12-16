@@ -37,6 +37,18 @@ export async function init(db: D1Database) {
       .prepare("INSERT OR IGNORE INTO settings(key,value) VALUES ('verify_token',?),('salt',?)")
       .bind(random(), random()),
   ])
+  // Upgrade pre-v0.2 installations without rebuilding or replacing their rules.
+  const columns = async () =>
+    (await db.prepare('PRAGMA table_info(automations)').all<{ name: string }>()).results.some(
+      (row) => row.name === 'options',
+    )
+  if (!(await columns())) {
+    try {
+      await db.prepare("ALTER TABLE automations ADD COLUMN options TEXT NOT NULL DEFAULT '{}'").run()
+    } catch (error) {
+      if (!(await columns())) throw error
+    }
+  }
   initialized = true
 }
 export const get = (db: D1Database, key: string) =>

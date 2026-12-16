@@ -14,6 +14,16 @@ OpenDM, Instagram yorumlarına otomatik özel mesaj gönderen açık kaynaklı b
 
 Otomasyonları ad, tetikleyici kelime veya gönderi kimliğiyle ara. Düzenleyicide açılış mesajını ve isteğe bağlı ikinci mesajı örnek bir kullanıcı adıyla önizleyebilirsin. Önizleme sırasında DM gönderilmez.
 
+## v0.2 özellikleri
+
+- **Otomasyonlar** altında gönderi veya Reels yorumu, canlı yayın yorumu, DM kelimesi, varsayılan DM yanıtı, hikâye yanıtı, hikâyede bahsetme, sohbet başlangıcı, DM bağlantısı veya reklam seç. Aynı kullanıcıya aynı otomasyon yalnızca bir kez açılış mesajı gönderir. Anahtar kelimeye göre çalışan DM kuralı varsayılan yanıttan önce gelir.
+- **Gönderi seç** son 10 içeriği gösterir. Görsel yoksa Media ID gir. Sıradaki seçeneği, kayıttan sonra yayımlanan ilk gönderiyi son 10 içerikten belirler. Kontrol yorum geldiğinde ve beş dakikada bir yapılır. Tüm yorumları eşleştirebilir, hariç tutulan kelimeleri virgülle ayırabilirsin.
+- **Açılış mesajı** bölümündeki alternatif metin A/B testi başlatır. Her yeni alıcı için iki sürümden biri eşit olasılıkla seçilir. Herkese açık yanıt için 1–5 ayrı satır yaz. Meta açılış DM’sini kabul ederse tek satır rastgele seçilip bir kez gönderilir.
+- **Yanıt ve koşullar** altında bir veya iki düğmeyle farklı mesajlara yönlendir. Takip daveti yazarsan ilk dokunuşta takip sorgulanır. Takip etmeyen kişiye tek davet ve tek ek deneme verilir. Bilinmeyen durumda gönderim durur. E-posta toplama amacını belirtirsen adres veya GEÇ istenir. Gecikme ve tıklamama hatırlatması yalnızca etkileşimden sonra ve 24 saat içinde çalışır. Worker beş dakikada bir en fazla üç bekleyen işi işler. Yoğunlukta gecikme olabilir.
+- **Ölçüm** son mesajdaki ilk HTTPS bağlantısını rastgele bir yönlendirme adresine dönüştürür. CTR, tıklanan tekil bağlantıların izlenen bağlantılara oranıdır. Bilinen önizleme botları ayıklanır. Tekil ziyaret gerçek kişi garantisi vermez. Otomasyon kartında açılış DM’leri, düğmeye dokunanlar, tıklamalar ve herkese açık yanıtlar ayrı gösterilir. Genel sayaç açılış ve ikinci mesajları sayar.
+- **Gelen kutusu** güncelleme sonrası gelen metinleri ve OpenDM’den gönderilen yanıtları, kişi başına son 50 kayıtla sınırlar. Mesajlar, iletişim bilgileri, etiketler ve özel alanlar D1’de tutulur. Kişiyi duraklatıp kaydettiğinde otomasyonlar durur. 24 saat içinde manuel yanıt verebilirsin. STOP ve DURDUR önceliklidir. [Google Sheets’e aktarım](docs/Sheets.md) isteğe bağlıdır.
+- **Meta araçları** bölümünü kullanmadan önce Meta uygulamanda ilgili [webhook alanlarını](https://developers.facebook.com/documentation/instagram-platform/webhooks/fields) aç. Canlı yayın için `live_comments`, başlangıç soruları için `messaging_postbacks`, DM bağlantıları için `messaging_referral` gerekir. Ek alanlara abone ol ve gerekiyorsa 1–4 etkin soruyu yayımla. Yayın mevcut soruların yerini alır. Reklam kuralı gelen olayda `ad_id` bulunmasını gerektirir. Özellik desteği Meta izinlerine ve giriş yöntemine bağlıdır.
+
 ## Yaklaşık beş dakikada kurulum
 
 GitHub, Cloudflare, Meta geliştirici hesabı ve Instagram Business veya Creator hesabını hazırla. Süre tahmini, hesaplar ve izinler hazır olduğunda geçerli. Meta incelemesi ve dağıtım daha uzun sürebilir.
