@@ -1268,7 +1268,7 @@ footer .row,
   border-color: var(--blue);
   box-shadow: 0 0 0 1px var(--blue);
 }
-#prompt {
+#prompt, .agent-help textarea {
   width: 100%;
   resize: vertical;
   display: block;
@@ -1287,7 +1287,7 @@ footer .row,
   display: inline-flex;
   margin: 14px 0;
 }
-#copied {
+#copied, .copy-status {
   display: inline-block;
   color: #087c61;
   margin-left: 14px;
@@ -1299,6 +1299,25 @@ footer .row,
 .examples article {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.connect-guide {
+  padding: 0 0 28px 44px;
+  max-width: 850px;
+  overflow-wrap: anywhere;
+}
+.connect-guide > p { margin-bottom: 18px }
+.connect-guide ol { padding-left: 1.25em; margin: 12px 0 16px; color: var(--copy) }
+.connect-guide ol li + li { margin-top: 10px }
+.connect-guide > a, .agent-help summary { color: var(--blue); font-weight: 600 }
+.agent-help { border: 0; margin-top: 16px; background: var(--pale); border-radius: 14px; padding: 0 18px }
+.agent-help summary { font-size: 16px; padding: 14px 0; gap: 10px }
+.agent-help textarea { min-height: 178px; font-size: 14px }
+.agent-help .btn { min-height: 44px; margin-bottom: 18px }
+@media (max-width: 640px) {
+  .connect-guide { padding-left: 0 }
+  .agent-help { padding: 0 12px }
+  .agent-help .btn { padding: 0 12px }
+  .agent-help .copy-status:not(:empty) { padding-bottom: 16px }
 }
 #integrations .step {
   padding: 12px 0;
@@ -1378,7 +1397,7 @@ aside > p {
     width: 100%;
     gap: 6px;
   }
-  #copied {
+  #copied, .copy-status {
     margin-left: 0;
     display: block;
   }

@@ -34,6 +34,13 @@ for (const [path, lang] of [
     if (url.hash) assert.ok(read(target).includes('id="' + url.hash.slice(1) + '"'), ref)
   }
   if (!path.includes('privacy')) {
+    const guides = [...html.matchAll(/data-copy="(guide-[\w-]+)"/g)].map((match) => match[1])
+    assert.equal(new Set(guides).size, 15)
+    for (const id of guides) {
+      const instructions = html.split('id="' + id + '"')[1].split('</textarea>')[0]
+      for (const item of ['2FA', 'OAuth', lang === 'tr' ? 'Güvenlik kuralları' : 'Safety rules'])
+        assert.ok(instructions.includes(item), id)
+    }
     const pitch = html.split('class="pitch"')[1].split('class="actions"')[0]
     for (const name of ['ChatGPT', 'Claude', 'Gemini CLI', 'Grok Build', 'Cursor', 'Antigravity', 'n8n', 'Make', 'Zapier'])
       assert.ok(pitch.includes(name), name)

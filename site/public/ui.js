@@ -16,7 +16,7 @@ document.addEventListener('click', (e) => {
 })
 function langLink() {
   const hash = location.hash
-  $('#lang').hash = /^#(features|examples|capacity|mcp|integrations|agent|help|setup|compare|safety)$/.test(hash)
+  $('#lang').hash = /^#(features|examples|capacity|mcp|integrations|n8n|make|zapier|telegram|sheets|byok-(gemini|openai|claude|grok)|agent|help|setup|compare|safety)$/.test(hash)
     ? hash
     : ''
 }
@@ -91,19 +91,31 @@ if ($('#setup')) {
   }
   window.addEventListener('hashchange', route)
   route()
-  $('#copy').onclick = async () => {
-    const field = $('#prompt')
+  async function copyGuide(field,status) {
     try {
       await navigator.clipboard.writeText(field.value)
-      $('#copied').textContent = tr ? '✓ Kopyalandı' : '✓ Copied'
+      status.textContent = tr ? '✓ Kopyalandı' : '✓ Copied'
     } catch {
       field.focus()
       field.select()
-      $('#copied').textContent = tr
+      status.textContent = tr
         ? 'Metin seçildi. Kopyala komutunu kullan.'
         : 'Text selected. Use Copy.'
     }
   }
+  $('#copy').onclick = () => copyGuide($('#prompt'),$('#copied'))
+  for (const button of document.querySelectorAll('[data-copy]')) {
+    button.onclick = () => copyGuide(document.getElementById(button.dataset.copy),button.nextElementSibling)
+  }
+  function openConnection() {
+    const target = document.getElementById(location.hash.slice(1))
+    if (target?.matches('details[name="services"]')) {
+      target.open = true
+      target.scrollIntoView()
+    }
+  }
+  window.addEventListener('hashchange',openConnection)
+  openConnection()
   const modal = $('#lightbox')
   document.querySelectorAll('.shot').forEach(
     (button) =>

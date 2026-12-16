@@ -34,6 +34,7 @@ ${[
   ['examples', t('Örnekler', 'Use cases')],
   ['setup', t('Kurulum', 'Setup')],
   ['mcp', 'MCP'],
+  ['integrations', t('Entegrasyonlar', 'Integrations')],
   ['compare', t('Karşılaştırma', 'Compare')],
 ]
   .map(([k, v]) => `<a href="${home}#${k}">${v}</a>`)

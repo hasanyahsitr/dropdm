@@ -1,3 +1,5 @@
+import { assistant, integrations } from './connections.mjs'
+
 export function useCases(t) {
   const examples = [
     [
@@ -135,22 +137,10 @@ export function guides(lang, t, ext, i) {
  <h2>${t('Panelini sohbetten yönet.', 'Manage DropDM from chat.')}</h2>
  <p class="intro-text">${t('MCP, izin verdiğin asistanın panelindeki altı aracı kullanmasını sağlar. Otomasyonları listeleyebilir, oluşturabilir, düzenleyebilir, açıp kapatabilir, özet ve son gönderim kayıtlarını okuyabilir. Instagram’a otomatik yanıt yazan BYOK özelliği ayrı çalışır.', 'MCP lets an authorized assistant use six tools to list, create, edit and toggle automations, read statistics and see recent logs. The optional BYOK assistant for incoming DMs works separately.')}</p>
  <div class="quick"><b>${t('Önce DropDM’de', 'Start in DropDM')}</b><p>${t('AI’a bağla (MCP) → Anahtar oluştur → istemcini seç. Kendi Worker adresinin /mcp ile biten bağlantısını kullan. Anahtarı bir kez güvenle sakla. JSON’daki MCP_API_KEY bir yer tutucudur. Anahtar yalnızca oluşturduğun oturumda kopyaya eklenir. Yeni anahtar eskisini iptal eder. Sohbette veya depoda paylaşma.', 'Open Connect AI (MCP) → Generate key → select your client. Use your Worker URL ending in /mcp. Save the key securely. MCP_API_KEY is a placeholder. Only the generating session inserts your key into the copied JSON. Rotation revokes the old key. Keep credentials out of chat and source control.')}</p></div>
- <div class="steps">${clients.map(([client, type, instructions, url], n) => `<details name="clients" ${n ? '' : 'open'}><summary><span>0${n + 1}</span>${client}<b>+</b></summary><div class="step"><div><strong>${type}</strong><p>${instructions}</p>${ext(url, t('Resmî rehber', 'Official guide') + i('up'))}</div>${shot('mcp' + n, client)}</div></details>`).join('')}</div>
+ <div class="steps">${clients.map(([client, type, instructions, url], n) => `<details name="clients" ${n ? '' : 'open'}><summary><span>0${n + 1}</span>${client}<b>+</b></summary><div class="step"><div><strong>${t("Kendin kur","Set it up yourself")} · ${type}</strong><p>${instructions}</p>${ext(url, t('Resmî rehber', 'Official guide') + i('up'))}${assistant(t,client+' · MCP',[
+   t('DropDM → AI’a bağla (MCP) bölümünde istemciyi seç. Var olan anahtarı yenileme. Anahtar oluşturma ve JSON dosyasını düzenleme işlemlerini kullanıcıya bırak.', 'In DropDM → Connect AI (MCP), select the client. Do not rotate existing keys. Leave key generation and JSON editing to the user.'),
+   instructions, url, t('Bağlantı sonrası altı aracın listelendiğini kontrol et. Yalnızca get_stats ile toplam sayıları oku. Otomasyonları değiştirme.', 'Verify that six tools are listed. Read only aggregate counts with get_stats. Do not modify automations.'),
+ ],'mcp-'+n)}</div>${shot('mcp' + n, client)}</div></details>`).join('')}</div>
  <div class="quick"><b>${t('İlk deneme', 'First request')}</b><p>${t('“DropDM otomasyonlarımı listele ve son 24 saatte gönderilen DM sayısını göster. Hiçbir şey değiştirme.” Altı araç görünmüyorsa bağlantıyı yenile. 401 hatasında anahtarı veya OAuth oturumunu kontrol et. Düzenlemeden önce kural kimliğini doğrula.', '“List DropDM automations and show how many DMs were sent in the last 24 hours. Make no changes.” Refresh if six tools are missing. For 401, check the key or reconnect OAuth. Verify the rule ID before editing.')}</p></div></section>
- <section class="wrap section" id="integrations"><div class="eyebrow">${t('İsteğe bağlı', 'Optional')}</div><h2>${t('Entegrasyonları bağla.', 'Connect your tools.')}</h2>
- <div class="step"><div>
- <h3>n8n · Make · Zapier</h3>
- <ul>
- <li><strong>n8n</strong> — ${t('İzinle toplanan e-postaları Google Sheets’e kaydet.', 'Save email addresses collected with consent to Google Sheets.')}</li>
- <li><strong>Make</strong> — ${t('“Teklif iste” düğmesine basanlar için satış ekibine görev aç.', 'Create a sales task when someone taps “Request a quote”.')}</li>
- <li><strong>Zapier</strong> — ${t('“Sıcak müşteri” etiketi eklenince CRM’de kişi kaydı oluştur.', 'Create a CRM contact when the “Hot lead” tag is added.')}</li>
- </ul>
- <p>${t('Seçtiğin araçta bir POST webhook’u oluştur ve sonraki işlemi tanımla. DropDM’de Ayarlar → Entegrasyonlar’a üretim HTTPS adresini gir, ilgili olayları seç ve etkinleştir. Kaydet ve test gönder. İmzalama sırrı eklediysen alıcıda ham gövdenin HMAC-SHA256 imzasını X-DropDM-Signature ile karşılaştır.', 'Create a POST webhook and an action in your chosen tool. In DropDM, open Settings → Integrations, enter the production HTTPS URL, select events and enable the webhook. Save and test. If you set a signing secret, verify the raw body’s HMAC-SHA256 against X-DropDM-Signature at the receiver.')}</p>
- <h3>Telegram</h3>
- <p>${t('“FİYAT” yazıldığında, seçtiğin etiket eklendiğinde veya e-posta toplandığında bildirim al. Kimin yazdığını, ilgili kuralı ve kısa bir özeti gör. BotFather ile bot oluştur, botuna /start gönder. Bot Token ve Chat ID gir, filtrelerini seç, etkinleştir, kaydet ve test bildirimi gönder.', 'Get alerts for “PRICE”, a selected tag or a new email address. See who contacted you, the rule and a short summary. Create a bot with BotFather and send it /start. Enter the bot token and chat ID, choose filters, enable, save and send a test alert.')}</p>
- <h3>Gemini · OpenAI · Claude · Grok</h3>
- <p>${t('Hiçbir kuralla eşleşmeyen “Kargo kaç gün sürer?” gibi DM’leri asistanın SSS metnine göre yanıtlasın. Sağlayıcıyı seç, API anahtarını, model adını ve paylaşılabilir bilgileri gir. Etkinleştirip kaydet. Hata durumları için Otomasyonlar’dan varsayılan yanıt ekle. Sağlayıcı ücret alabilir.', 'Let your assistant use your FAQ to answer unmatched DMs like “How long does shipping take?” Select a provider, add your API key, model ID and public FAQ. Enable and save. Add a default reply in Automations for failures. Provider fees may apply.')}</p>
- <h3>Google Sheets</h3>
- <p>${t('Gelen kutusundan kişileri ve etiketleri tek seferde tabloya aktar. Mesajlar aktarılmaz. Güncellemek için aktarımı tekrarla.', 'Export contacts and tags from the inbox without message content. Run the export again to refresh your spreadsheet.')} ${ext('https://github.com/hasanyahsitr/dropdm/blob/main/docs/Sheets.md', t('Kurulum rehberi', 'Setup guide') + i('up'))}</p>
- </div>${shot('services', t('Entegrasyonlar', 'Integrations'))}</div></section>`
+ ${integrations(t,ext,shot)}`
 }
