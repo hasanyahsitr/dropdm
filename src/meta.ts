@@ -6,8 +6,13 @@ import type { App } from './storage'
 class MetaError extends Error {}
 const describe = (error: unknown) =>
   error instanceof MetaError ? error.message : 'Meta connection failed'
+const usesInstagramGraph = (auth: Account) => auth.token.startsWith('IGA')
+
 async function graph(auth: Account, path: string, body?: unknown) {
-  const res = await fetch('https://graph.instagram.com/v25.0/' + path, {
+  const base = usesInstagramGraph(auth)
+    ? 'https://graph.instagram.com/v22.0'
+    : 'https://graph.facebook.com/v22.0'
+  const res = await fetch(base + '/' + path, {
     method: body ? 'POST' : 'GET',
     headers: { Authorization: 'Bearer ' + auth.token, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
@@ -17,7 +22,6 @@ async function graph(auth: Account, path: string, body?: unknown) {
     error?: { code?: number; message?: string }
     username?: string
     id?: string
-    user_id?: string
     account_type?: string
     success?: boolean
     message_id?: string
@@ -38,12 +42,15 @@ export async function testConnection(env: Env, auth: Account, url: string) {
     error
   await env.DB.prepare("DELETE FROM settings WHERE key='tested'").run()
   try {
-    const me = await graph(auth, 'me?fields=id,user_id,username,account_type')
-    username = me.username
-    type = me.account_type
-    if (!username || !type) throw new MetaError('Profile incomplete')
-    if (String(me.user_id ?? me.id) !== auth.account)
-      throw new MetaError('Instagram Account ID mismatch')
+    const instagram = usesInstagramGraph(auth)
+    const profile = await graph(
+      auth,
+      instagram ? 'me?fields=id,username,account_type' : auth.account + '?fields=id,username',
+    )
+    username = profile.username
+    type = profile.account_type
+    if (!username || !profile.id || (instagram && !type)) throw new MetaError('Profile incomplete')
+    if (String(profile.id) !== auth.account) throw new MetaError('Instagram Account ID mismatch')
     if (verified) {
       const result = await graph(
         auth,

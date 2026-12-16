@@ -17,8 +17,10 @@ export const matches = (rule: Rule, media: string, text: string) =>
 export class Invalid extends Error {}
 export function field(value: unknown, max: number, optional = false) {
   if (optional && (value == null || value === '')) return ''
-  if (typeof value !== 'string' || !value.trim() || value.trim().length > max) throw new Invalid()
-  return value.trim()
+  if (typeof value !== 'string') throw new Invalid()
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.length > max) throw new Invalid()
+  return trimmed
 }
 export function numeric(value: unknown): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) throw new Invalid()

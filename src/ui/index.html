@@ -793,7 +793,7 @@
                 <div x-show="step===4" class="stack">
                   <h2 x-text="t('Instagram bağlantısını test et','Test Instagram connection')"></h2>
                   <p
-                    x-text="t('Hesap /me üzerinden kontrol edilir. Webhook doğrulandıysa comments ve messages abonelikleri etkinleşir.','Checks your account via /me and enables comments and messages for the verified webhook.')"
+                    x-text="t('Hesap, erişim anahtarına göre Instagram veya Facebook üzerinden kontrol edilir. Webhook doğrulandıysa comments ve messages abonelikleri etkinleşir.','Checks your account through Instagram or Facebook based on your token and enables comments and messages for the verified webhook.')"
                   ></p>
                   <button class="primary" :disabled="busy" @click="test()">
                     <svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg
@@ -804,7 +804,7 @@
                   <template x-if="result"
                     ><div class="feedback" :class="result.ok?'sent':'error'">
                       <strong
-                        x-text="(result.username?'@'+result.username:'—')+' · '+(result.type==='BUSINESS'?'Business':result.type?.includes('CREATOR')?'Creator':result.type||'—')"
+                        x-text="(result.username?'@'+result.username:'—')+(result.type?' · '+(result.type==='BUSINESS'?'Business':result.type.includes('CREATOR')?'Creator':result.type):'')"
                       ></strong>
                       <div
                         x-text="'Webhook · '+(result.verified?t('Doğrulandı','Verified'):t('Doğrulanmadı','Unverified'))"

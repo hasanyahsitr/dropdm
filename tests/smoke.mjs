@@ -2,7 +2,7 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac, createHash, randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { start, calls, password, mockToken } from './runtime.mjs'
+import { start, calls, password, mockToken, facebookToken, otherToken } from './runtime.mjs'
 
 const mf = start()
 after(() => mf.dispose())
@@ -74,7 +74,7 @@ test('Fresh D1, panel, login and origin protection', async () => {
 })
 
 test('Encrypted setup, verification and live-test contract', async () => {
-  await api('account', 'POST', { account: '123', token: mockToken, secret })
+  await api('account', 'POST', { account: '123', token: '  \t' + mockToken + '\n ', secret })
   const row = await db.prepare("SELECT value FROM settings WHERE key='account'").first()
   for (const value of [mockToken, secret]) assert.ok(!row.value.includes(value))
   const state = await api('state')
@@ -135,7 +135,7 @@ test('Quick Reply belongs to the recipient, sends once and honors opt-outs', asy
   await until(async () => (await api('dashboard')).logs[0].status === 'error')
   const dashboard = await api('dashboard')
   assert.match(dashboard.logs[0].error, /Forbidden/)
-  assert.deepEqual(dashboard.days, [{day: dashboard.today, sent: 2}])
+  assert.deepEqual(dashboard.days, [{ day: dashboard.today, sent: 2 }])
   assert.equal(calls.length, 3)
 })
 
@@ -238,4 +238,44 @@ test('ChatGPT OAuth requires admin, PKCE and a single-use code tied to the MCP k
   assert.equal((await rpc('tools/list')).status, 200)
   await api('key', 'POST', {})
   assert.equal((await rpc('tools/list')).status, 401)
+})
+
+test('Facebook Graph v22 accepts EAA without account_type and sends both DM steps', async () => {
+  await api('account', 'POST', { account: '123', token: '\n ' + facebookToken + ' \t', secret })
+  assert.deepEqual(await api('test', 'POST', {}), {
+    ok: true,
+    username: 'demo',
+    subscribed: true,
+    verified: true,
+  })
+  const before = calls.length
+  await event(comment('501', '503', 'örnek'))
+  const delivery = (step) =>
+    db
+      .prepare("SELECT status FROM sent_logs WHERE comment_id='501' AND step=?")
+      .bind(step)
+      .first('status')
+  await until(async () => (await delivery(1)) === 'sent')
+  const opening = calls[before]
+  assert.deepEqual(opening.recipient, { comment_id: '501' })
+  await event(dm('503', 'Linki Gönder', opening.message.quick_replies[0].payload))
+  await until(async () => (await delivery(2)) === 'sent')
+  assert.deepEqual(calls[before + 1], {
+    recipient: { id: '503' },
+    message: { text: 'https://example.org' },
+  })
+})
+
+test('Other token prefixes use Facebook Graph and blank tokens are rejected', async () => {
+  await api('account', 'POST', { account: '123', token: '   ', secret }, 400)
+  await api('account', 'POST', { account: '123', token: otherToken, secret })
+  assert.equal((await api('test', 'POST', {})).ok, true)
+})
+
+test('Instagram profile ID mismatch blocks subscription', async () => {
+  await api('account', 'POST', { account: '999', token: mockToken, secret })
+  const result = await api('test', 'POST', {})
+  assert.equal(result.ok, false)
+  assert.equal(result.subscribed, false)
+  assert.equal(result.error, 'Instagram Account ID mismatch')
 })
