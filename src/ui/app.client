@@ -1,3 +1,9 @@
+const root = document.documentElement
+root.lang = localStorage.getItem('lang') === 'en' ? 'en' : 'tr'
+const colorScheme = matchMedia('(prefers-color-scheme: dark)')
+const compactScreen = matchMedia('(max-width: 900px)')
+root.dataset.theme = localStorage.getItem('theme') || (colorScheme.matches ? 'dark' : 'light')
+
 const blank = () => ({
   name: '',
   keywords: '',
@@ -9,7 +15,128 @@ const blank = () => ({
 })
 function panel() {
   return {
-    lang: localStorage.getItem('lang') === 'en' ? 'en' : 'tr',
+    lang: root.lang,
+    theme: root.dataset.theme,
+    collapsed: localStorage.getItem('compact') === 'yes',
+    mobile: compactScreen.matches,
+    drawer: false,
+    reveal: false,
+    range: 7,
+    search: '',
+    ruleFilter: 'all',
+    logFilter: 'all',
+    get menu() {
+      return [
+        ['home', 'grid', this.t('Genel bakış', 'Overview')],
+        ['rules', 'bolt', this.t('Otomasyonlar', 'Automations')],
+        ['logs', 'history', this.t('Mesaj geçmişi', 'Message history')],
+        ['setup', 'instagram', this.t('Instagram kurulumu', 'Instagram setup')],
+        ['mcp', 'plug', this.t('AI’a bağla (MCP)', 'Connect AI (MCP)')],
+      ]
+    },
+    get title() {
+      return this.menu.find((row) => row[0] === this.tab)?.[2]
+    },
+    flipTheme() {
+      this.theme = this.theme === 'dark' ? 'light' : 'dark'
+      root.dataset.theme = this.theme
+      localStorage.setItem('theme', this.theme)
+    },
+    fold() {
+      if (this.mobile) this.drawer = !this.drawer
+      else {
+        this.collapsed = !this.collapsed
+        localStorage.setItem('compact', this.collapsed ? 'yes' : 'no')
+      }
+    },
+    get compact() {
+      return !this.mobile && this.collapsed
+    },
+    get isDark() {
+      return this.theme === 'dark'
+    },
+    get guide() {
+      return 'https://github.com/hasanyahsitr/opendm/blob/main/' + this.t('README.tr.md', 'README.md')
+    },
+    get summary() {
+      const { rules, stats } = this.dashboard
+      return [
+        ['send', this.t('Toplam DM', 'Total DMs'), stats.total],
+        ['clock', this.t('Son 24 saat', 'Last 24 hours'), stats.today],
+        ['bolt', this.t('Aktif otomasyon', 'Active automations'), stats.active],
+        ['pause', this.t('Duraklatılan', 'Paused automations'), rules.length - stats.active],
+      ]
+    },
+    number(n) {
+      return Number(n || 0).toLocaleString(this.lang)
+    },
+    stamp(time) {
+      return new Date(time * 1000).toLocaleString(this.lang, {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    },
+    get chart() {
+      const end = Date.parse(this.dashboard.today || new Date().toISOString().slice(0, 10))
+      const days = new Map((this.dashboard.days || []).map((row) => [row.day, row.sent]))
+      const columns = Array.from({ length: this.range }, (_, i) => {
+        const date = new Date(end - (this.range - i - 1) * 86400000)
+        const value = days.get(date.toISOString().slice(0, 10)) || 0
+        const label = date.toLocaleDateString(this.lang, {
+          day: 'numeric',
+          month: 'short',
+          timeZone: 'UTC',
+        })
+        return { label, value }
+      })
+      const unit = Math.ceil(Math.max(1, ...columns.map((d) => d.value)) / 4)
+      const stride = this.range === 7 ? 1 : this.range === 14 ? 2 : 5
+      return {
+        columns: columns.map((d, i) => ({
+          ...d,
+          height: (d.value * 25) / unit,
+          show: (i + 1) % stride === 0,
+        })),
+        labels: [4 * unit, 3 * unit, 2 * unit, unit, 0],
+        sum: columns.reduce((sum, d) => sum + d.value, 0),
+      }
+    },
+    get visibleRules() {
+      const q = this.search.trim().toLocaleLowerCase(this.lang)
+      return this.dashboard.rules.filter(
+        (r) =>
+          (this.ruleFilter === 'all' || this.ruleFilter === (r.active ? 'active' : 'paused')) &&
+          [r.name, r.keywords, r.media_id].some((v) => v?.toLocaleLowerCase(this.lang).includes(q)),
+      )
+    },
+    get rows() {
+      if (this.tab === 'home') return this.dashboard.logs.slice(0, 5)
+      const q = this.search.trim().toLocaleLowerCase(this.lang)
+      return this.dashboard.logs.filter(
+        (r) =>
+          (this.logFilter === 'all' || this.logFilter === r.status) &&
+          [r.automation_name, r.username, r.error].some((v) =>
+            v?.toLocaleLowerCase(this.lang).includes(q),
+          ),
+      )
+    },
+    get ratio() {
+      return this.dashboard.rules.length
+        ? (100 * this.dashboard.stats.active) / this.dashboard.rules.length
+        : 0
+    },
+    status(s) {
+      return s === 'sent'
+        ? this.t('Gönderildi', 'Sent')
+        : s === 'pending'
+          ? this.t('Bekliyor', 'Pending')
+          : this.t('Hata', 'Error')
+    },
+    preview(s) {
+      return (s || '').replaceAll('{username}', 'deniz')
+    },
     busy: false,
     ready: false,
     signed: false,
@@ -50,13 +177,11 @@ function panel() {
       document.documentElement.lang = this.lang
     },
     get steps() {
-      return ['Meta', this.t('Hesap', 'Account'), 'Webhook', this.t('Test', 'Test')]
-    },
-    get cards() {
       return [
-        [this.t('Gönderilen DM', 'Sent DMs'), this.dashboard.stats.total, 'send'],
-        [this.t('Son 24 saat', 'Last 24 hours'), this.dashboard.stats.today, 'clock'],
-        [this.t('Aktif otomasyon', 'Active rules'), this.dashboard.stats.active, 'bolt'],
+        [this.t('Meta uygulaması', 'Meta app'), this.t('Uygulama oluştur', 'Create your app')],
+        [this.t('Hesap bilgileri', 'Account details'), this.t('Hesabını bağla', 'Link your account')],
+        ['Webhook', this.t('Olayları etkinleştir', 'Enable events')],
+        [this.t('Canlı test', 'Live test'), this.t('Bağlantıyı doğrula', 'Check connection')],
       ]
     },
     get config() {
@@ -138,7 +263,14 @@ function panel() {
       return data
     },
     async init() {
-      document.documentElement.lang = this.lang
+      compactScreen.addEventListener('change', (e) => {
+        this.mobile = e.matches
+        this.drawer = false
+      })
+      colorScheme.addEventListener('change', (e) => {
+        if (!localStorage.getItem('theme'))
+          root.dataset.theme = this.theme = e.matches ? 'dark' : 'light'
+      })
       await this.run(async () => {
         try {
           await this.load()
@@ -152,22 +284,27 @@ function panel() {
       this.signed = true
       if (this.approval) return
       this.creds.account = this.state.account || ''
-      this.step = this.state.account ? 3 : 1
+      this.step = this.state.tested ? 4 : this.state.account ? 3 : 1
       if (!this.state.tested || location.pathname === '/setup') this.nav('setup')
       else {
         await this.refresh()
-        this.nav('home')
+        this.nav(
+          this.menu.some((row) => row[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'home',
+        )
       }
     },
     nav(tab) {
       this.tab = tab
-      history.replaceState(null, '', tab === 'setup' ? '/setup' : '/')
+      this.search = ''
+      this.drawer = false
+      history.replaceState(null, '', tab === 'setup' ? '/setup' : tab === 'home' ? '/' : '/#' + tab)
       window.scrollTo(0, 0)
     },
     login() {
       return this.run(async () => {
         await this.api('login', 'POST', { password: this.password })
         this.password = ''
+        this.reveal = false
         await this.load()
       })
     },
@@ -203,17 +340,19 @@ function panel() {
     async refresh() {
       this.dashboard = await this.api('dashboard')
     },
-    home() {
+    go(tab = 'home') {
       return this.run(async () => {
-        await this.refresh()
-        this.nav('home')
+        if (['home', 'rules', 'logs'].includes(tab)) await this.refresh()
+        this.nav(tab)
       })
     },
     edit(rule) {
       this.form = rule ? { ...rule, active: !!rule.active } : blank()
       this.two = !!this.form.button
       this.specific = !!this.form.media_id
+      this.notice = ''
       this.$refs.editor.showModal()
+      this.$refs.fields.scrollTop = 0
     },
     save() {
       return this.run(async () => {
@@ -222,7 +361,10 @@ function panel() {
         if (!this.two) data.button = data.followup = ''
         await this.api('automations' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', data)
         this.$refs.editor.close()
+        this.ruleFilter = 'all'
+        this.search = ''
         await this.refresh()
+        if (!id) this.nav('rules')
         this.toast(this.t('Kaydedildi', 'Saved'))
       })
     },

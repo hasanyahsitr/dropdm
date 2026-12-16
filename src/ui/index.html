@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>OpenDM · Instagram</title>
-    <link rel="icon" href="data:," />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='13' fill='%23315bff'/%3E%3Cpath fill='white' d='M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z'/%3E%3C/svg%3E"
+    />
     <script
       defer
       src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11/dist/index.global.js"
@@ -12,7 +15,7 @@
       crossorigin="anonymous"
     ></script>
     <link rel="stylesheet" href="/style.css" />
-    <script defer src="/app.js"></script>
+    <script src="/app.js"></script>
     <script
       defer
       src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"
@@ -20,472 +23,1008 @@
       crossorigin="anonymous"
     ></script>
   </head>
-  <body x-data="panel()" :aria-busy="busy">
+
+  <body x-data="panel()" :aria-busy="busy" @keydown.escape.window="drawer=false">
     <svg style="display: none" aria-hidden="true">
-      <symbol id="bolt" viewBox="0 0 24 24"><path d="m14 2-11 12h8l-1 8 11-12h-8z" /></symbol>
-      <symbol id="clock" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2 4 14h7l-.5 8L20 10h-7Z" /></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24">
+        <path d="M21.7 2.6 14 21.5 10 14 2.4 10z M10 14 21.7 2.6" />
       </symbol>
-      <symbol id="send" viewBox="0 0 24 24"><path d="M21 3 3 10l7 3 4 8zM10 13 21 3" /></symbol>
-      <symbol id="copy" viewBox="0 0 24 24">
-        <rect x="8" y="8" width="13" height="13" rx="3" />
-        <path d="M15 5V4a2 2 0 0 0-2-2H5a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2h1" />
+      <symbol id="i-grid" viewBox="0 0 24 24">
+        <path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" />
       </symbol>
-      <symbol id="exit" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5" /></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path d="M21 13.5A9 9 0 0 1 10.5 3 9.2 9.2 0 1 0 21 13.5Z" />
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <path
+          d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+        />
+      </symbol>
+      <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 3H4v18h6M10 12h11l-4-4m4 4-4 4" /></symbol>
+      <symbol id="i-plug" viewBox="0 0 24 24">
+        <path
+          d="M15 2l-3 3m10 4-3 3m-9-9 11 11M11 4 6 9a3 3 0 0 0 0 4l5 5a3 3 0 0 0 4 0l5-5M8 16l-6 6"
+        />
+      </symbol>
+      <symbol id="i-history" viewBox="0 0 24 24">
+        <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2" />
+      </symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 9v6m4-6v6" />
+      </symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3Q4 12 12 21Q20 12 12 3Z" />
+      </symbol>
+      <symbol id="i-instagram" viewBox="0 0 24 24">
+        <path
+          d="M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5zM15.8 12a3.8 3.8 0 1 1-7.6 0 3.8 3.8 0 1 1 7.6 0M17 7h.1"
+        />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <path d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 15v2" />
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 8h13v13H8z M15 5V3H3v12h2" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" /></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5M4 14a8 8 0 0 0 14 4l3-3m0 5v-5h-5" />
+      </symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h12M3 19h18" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M12 4H4v16h16v-8M10 14 21 3M15 3h6v6" /></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M3 6h18m-12 0V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24">
+        <path d="M3 5q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1zM12 6v15" />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6" />
+      </symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24">
+        <path d="M7 19l-4 2 1-5a9 9 0 1 1 3 3ZM8 10h8m-8 4h5" />
+      </symbol>
+      <symbol id="i-key" viewBox="0 0 24 24">
+        <path d="M11 13a5.5 5.5 0 1 1-2-2l9-9 4 4-2 2-2-2-2 2 2 2-2 2-2-2Z" />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24">
+        <path d="M12 21 3 12C-2 4 7 0 12 6c5-6 14-2 9 6Z" />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.3" />
+      </symbol>
     </svg>
-    <header>
-      <div class="wrap row">
-        <strong class="brand"
-          ><span class="logo"
-            ><svg><use href="#send" /></svg></span
-          >Open<span>DM</span></strong
-        >
-        <nav x-cloak x-show="signed&&!approval">
-          <button
-            :class="{on:tab==='home'}"
-            @click="home()"
-            x-text="t('Otomasyonlar','Automations')"
-          ></button>
-          <button
-            :class="{on:tab==='setup'}"
-            @click="nav('setup')"
-            x-text="t('Kurulum','Setup')"
-          ></button>
-          <button
-            :class="{on:tab==='mcp'}"
-            @click="nav('mcp')"
-            x-text="t('AI’a Bağla (MCP)','Connect AI (MCP)')"
-          ></button>
-        </nav>
-        <div class="flex items-center gap-2">
-          <button class="lang" @click="change()">
-            <span :class="{ink:lang==='tr'}">TR</span> / <span :class="{ink:lang==='en'}">EN</span>
-          </button>
-          <button
-            x-cloak
-            x-show="signed"
-            @click="logout()"
-            :aria-label="t('Çıkış','Sign out')"
-            :title="t('Çıkış','Sign out')"
+    <div class="loading" x-show="!ready">
+      <strong class="brand"
+        ><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true">
+          <rect width="40" height="40" rx="13" fill="#315bff" />
+          <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
+          <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
+        ><span>Open<b>DM</b></span></strong
+      >
+      <div class="spinner"></div>
+    </div>
+    <div x-cloak x-show="ready">
+      <section class="auth" x-show="!signed||approval">
+        <div class="showcase">
+          <strong class="brand"
+            ><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true">
+              <rect width="40" height="40" rx="13" fill="#315bff" />
+              <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
+              <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
+            ><span>Open<b>DM</b></span></strong
           >
-            <svg><use href="#exit" /></svg>
-          </button>
-        </div>
-      </div>
-    </header>
-    <main class="wrap" x-cloak x-show="ready">
-      <section class="login box" x-show="!signed">
-        <div class="picture">
-          <div class="bubble first">
-            <b>@deniz</b><br /><span x-text="t('Katalog ✨','Catalog ✨')"></span>
+          <div class="hero-copy">
+            <h1>
+              <span x-text="t('Yorumdan','From comment')"></span><br /><span
+                x-text="t('mesaja.','to message.')"
+              ></span>
+            </h1>
+            <p
+              x-text="t('Instagram yorumlarını otomatik özel mesajlarla yanıtla.','Reply to Instagram comments with automatic direct messages.')"
+            ></p>
           </div>
-          <div class="bubble second">
-            <span x-text="t('Merhaba deniz! 👋','Hello deniz! 👋')"></span>
-            <div x-text="t('Linki Gönder →','Send link →')"></div>
-          </div>
-        </div>
-        <form class="stack" @submit.prevent="login()">
-          <div class="eyebrow" x-text="t('Yönetim paneli','Admin panel')"></div>
-          <h1 x-text="t('Oturum aç','Sign in')"></h1>
-          <p
-            x-text="t('Instagram otomasyonlarını yönetmek için Cloudflare’da belirlediğin parolayı gir.','Enter your Cloudflare admin password to manage Instagram automations.')"
-          ></p>
-          <label
-            ><span x-text="t('Yönetici parolası','Admin password')"></span
-            ><input
-              type="password"
-              autocomplete="current-password"
-              required
-              x-model="password"
-              placeholder="ADMIN_PASSWORD"
-          /></label>
-          <button class="primary" :disabled="busy" x-text="t('Giriş yap →','Sign in →')"></button>
-        </form>
-      </section>
-      <section x-show="signed&&approval" class="box narrow stack">
-        <h2 x-text="t('ChatGPT erişimini onayla','Authorize ChatGPT')"></h2>
-        <p
-          x-text="t('Bu isteği yalnızca ChatGPT’de kendin başlattıysan onayla. ChatGPT 24 saat boyunca otomasyon oluşturabilir, duraklatabilir ve kullanıcı adları dahil kayıtları okuyabilir.','Approve only if you started this in ChatGPT. For 24 hours ChatGPT can create and pause automations and read logs including usernames.')"
-        ></p>
-        <p
-          x-show="!state.hasKey"
-          x-text="t('Önce panelden bir MCP anahtarı oluştur.','Generate an MCP key in the dashboard first.')"
-        ></p>
-        <div class="row">
-          <a href="/" x-text="t('Vazgeç','Cancel')"></a
-          ><button
-            class="primary"
-            :disabled="!state.hasKey||busy"
-            @click="approve()"
-            x-text="t('İzin ver','Allow')"
-          ></button>
-        </div>
-      </section>
-      <div x-show="signed&&!approval">
-        <section x-show="tab==='setup'" class="narrow">
-          <div class="eyebrow">Instagram API</div>
-          <h1 x-text="t('Instagram hesabını bağla','Connect your Instagram account')"></h1>
-          <div class="steps">
-            <template x-for="(name,i) in steps"
-              ><button
-                :disabled="i>1&&!state.account"
-                :class="{current:step===i+1,done:step>i+1}"
-                @click="step=i+1"
-              >
-                <b x-text="step>i+1?'✓':i+1"></b><span x-text="name"></span></button
-            ></template>
-          </div>
-          <div class="box stack">
-            <div x-show="step===1" class="stack">
-              <h2 x-text="t('Meta uygulamanı oluştur','Create your Meta app')"></h2>
-              <ol>
-                <li
-                  x-text="t('Meta for Developers’da Uygulama oluştur seçeneğini aç ve uygulamana bir ad ver.','Choose Create app in Meta for Developers and name your app.')"
-                ></li>
-                <li
-                  x-text="t('Instagram içerik ve mesaj yönetimi kullanımını seç. Instagram API with Instagram Login kurulumunu aç.','Select the Instagram content and messaging use case. Open Instagram API with Instagram Login.')"
-                ></li>
-                <li
-                  x-text="t('Business veya Creator hesabını ekle, gerekirse test davetini kabul et ve erişim anahtarı üret.','Add your Business or Creator account, accept the tester invite if needed and generate a token.')"
-                ></li>
-              </ol>
-              <p>
-                instagram_business_basic · instagram_business_manage_comments ·
-                instagram_business_manage_messages
-              </p>
-              <div class="row">
-                <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener"
-                  >Meta for Developers ↗</a
-                >
-                <button class="primary" @click="step++" x-text="t('Devam →','Continue →')"></button>
-              </div>
-            </div>
-            <form x-show="step===2" @submit.prevent="connect()" class="stack">
-              <h2 x-text="t('Hesap bilgileri','Account details')"></h2>
-              <p
-                x-text="t('Bilgiler D1’de AES-GCM ile şifrelenir. Güncellerken üç alanı da doldur.','Details are encrypted in D1 with AES-GCM. Re-enter all three to update.')"
-              ></p>
-              <label
-                >Instagram Access Token<input
-                  type="password"
-                  x-model="creds.token"
-                  required
-                  autocomplete="off"
-              /></label>
-              <label
-                >App Secret<input type="password" x-model="creds.secret" required autocomplete="off"
-              /></label>
-              <label
-                >Instagram Account ID<input
-                  inputmode="numeric"
-                  pattern="[0-9]+"
-                  x-model="creds.account"
-                  required
-              /></label>
-              <div class="row">
-                <button type="button" @click="step--" x-text="t('Geri','Back')"></button
-                ><button
-                  class="primary"
-                  :disabled="busy"
-                  x-text="t('Kaydet ve devam et →','Save and continue →')"
-                ></button>
-              </div>
-            </form>
-            <div x-show="step===3" class="stack">
-              <h2 x-text="t('Webhook’u doğrula','Verify your webhook')"></h2>
-              <p
-                x-text="t('Meta’da Instagram → Webhooks bölümüne bu değerleri gir. Doğrula ve kaydet seçeneğine tıkla.','Paste these values into Instagram → Webhooks in Meta. Select Verify and save.')"
-              ></p>
-              <label
-                >Webhook URL<span class="copy"
-                  ><input readonly :value="state.webhook" /><button @click.prevent="copy(state.webhook)">
-                    <svg><use href="#copy" /></svg
-                    ><span x-text="t('Kopyala','Copy')"></span></button></span
-              ></label>
-              <label
-                >Verify Token<span class="copy"
-                  ><input readonly :value="state.verify" /><button @click.prevent="copy(state.verify)">
-                    <svg><use href="#copy" /></svg
-                    ><span x-text="t('Kopyala','Copy')"></span></button></span
-              ></label>
+          <div class="illustration" aria-hidden="true">
+            <div class="sample comment">
+              <svg class="portrait" viewBox="0 0 48 48">
+                <circle cx="24" cy="24" r="24" fill="#ffcf93" />
+                <path fill="#322344" d="M7 38C16 24 2 5 25 5c15 0 10 19 16 31z" />
+                <path d="M10 43Q24 23 38 43q-14 10-28 0" fill="#dd4678" />
+                <path d="M15 17q7 0 12-7 2 5 7 7v6q-1 8-10 8t-9-9" fill="#ffac7b" />
+                <path
+                  d="M19 19v2m10-2v2m-8 4q3 3 6 0"
+                  stroke="#322344"
+                  stroke-width="1.5"
+                  fill="none"
+                  stroke-linecap="round"
+                />
+              </svg>
               <div>
-                <span x-text="t('Şu alanları etkinleştir','Subscribe to these fields')"></span>
-                <code>comments</code> <code>messages</code>
+                <b>@deniz</b>
+                <p x-text="t('Kataloğu alabilir miyim?','Can I get the catalog?')"></p>
               </div>
-              <div class="row">
-                <button @click="step--" x-text="t('Geri','Back')"></button
-                ><button class="primary" @click="step++" x-text="t('Devam →','Continue →')"></button>
-              </div>
+              <svg class="ic" aria-hidden="true"><use href="#i-heart"></use></svg>
             </div>
-            <div x-show="step===4" class="stack">
-              <h2 x-text="t('Bağlantıyı kontrol et','Check the connection')"></h2>
-              <p
-                x-text="t('Test, /me ile hesabı kontrol eder ve doğrulanmış adres için comments ve messages aboneliklerini etkinleştirir.','The test checks /me and enables comments and messages subscriptions for the verified URL.')"
-              ></p>
-              <button
-                class="primary"
-                :disabled="busy"
-                @click="test()"
-                x-text="busy?t('Bekle…','Wait…'):t('Bağlantıyı Canlı Test Et','Test live connection')"
-              ></button>
-              <template x-if="result"
-                ><div class="feedback" :class="result.ok?'good':'bad'">
-                  <strong
-                    x-text="(result.username?'@'+result.username:'—')+' · '+(result.type==='BUSINESS'?'Business':result.type?.includes('CREATOR')?'Creator':result.type||'—')"
-                  ></strong>
-                  <p
-                    x-text="'Webhook · '+(result.verified?t('Doğrulandı','Verified'):t('Doğrulanmadı','Unverified'))"
-                  ></p>
-                  <p
-                    x-text="t('Abonelikler','Subscriptions')+' · '+(result.subscribed?t('Etkin','Enabled'):t('Kontrol et','Check setup'))"
-                  ></p>
-                  <span x-text="result.error"></span></div
-              ></template>
-              <aside>
-                <b>Conversation Routing</b><br /><span
-                  x-text="t('ManyChat’ten geçiyorsan Meta Business Suite’te mesaj yönlendirmesini kontrol et. Yeni uygulamanı varsayılan yap ve çakışan akışları kapat.','Moving from ManyChat? Check routing in Meta Business Suite. Make your new app the default and disable conflicting flows.')"
-                ></span>
-              </aside>
-              <div class="row">
-                <button @click="step--" x-text="t('Geri','Back')"></button
-                ><button
-                  :disabled="!result?.ok"
-                  @click="home()"
-                  x-text="t('Paneli aç →','Open dashboard →')"
-                ></button>
-              </div>
+            <div class="connector">
+              <span
+                ><svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg
+              ></span>
             </div>
-          </div>
-        </section>
-        <section x-show="tab==='home'" class="stack">
-          <div class="row">
-            <div>
-              <a
-                x-show="!state.tested"
-                @click="nav('setup')"
-                href="/setup"
-                x-text="t('Kurulumu tamamla →','Complete setup →')"
-              ></a>
-              <div class="eyebrow" x-show="state.tested" x-text="'@'+state.tested"></div>
-              <h1 x-text="t('Otomasyonlar','Automations')"></h1>
-            </div>
-            <button
-              class="primary"
-              @click="edit()"
-              x-text="t('＋ Yeni otomasyon','＋ New automation')"
-            ></button>
-          </div>
-          <div class="cards">
-            <template x-for="card in cards">
-              <div class="box metric">
-                <div>
-                  <p x-text="card[0]"></p>
-                  <strong x-text="card[1]"></strong>
+            <div class="sample answer">
+              <span class="sample-icon"
+                ><svg class="ic" aria-hidden="true"><use href="#i-send"></use></svg
+              ></span>
+              <div>
+                <p x-text="t('Merhaba Deniz! İşte kataloğumuz.','Hi Deniz! Here’s our catalog.')"></p>
+                <div class="sample-link">
+                  <span x-text="t('Kataloğu aç','Open catalog')"></span
+                  ><svg class="ic" aria-hidden="true"><use href="#i-link"></use></svg>
                 </div>
-                <i
-                  ><svg><use :href="'#'+card[2]" /></svg
-                ></i>
-              </div>
-            </template>
-          </div>
-          <div class="box flat">
-            <div class="empty" x-show="!dashboard.rules.length">
-              <i
-                ><svg><use href="#bolt" /></svg
-              ></i>
-              <h2 x-text="t('İlk otomasyonunu oluştur','Create your first automation')"></h2>
-              <p
-                x-text="t('Bir yorumda belirlediğin kelime geçince özel mesaj gönder.','Send a private message when a comment contains a keyword.')"
-              ></p>
-              <button @click="edit()" x-text="t('Otomasyon oluştur','Create automation')"></button>
-            </div>
-            <template x-for="rule in dashboard.rules" :key="rule.id">
-              <article class="row">
-                <div>
-                  <h3 x-text="rule.name"></h3>
-                  <p x-text="(rule.media_id||t('Tüm gönderiler','All posts'))+' · '+rule.keywords"></p>
-                </div>
-                <div class="flex gap-2 flex-wrap">
-                  <button
-                    @click="update(rule)"
-                    :class="{good:rule.active}"
-                    :title="rule.active?t('Duraklat','Pause'):t('Etkinleştir','Enable')"
-                    x-text="rule.active?t('● Aktif','● Active'):t('Ⅱ Duraklatıldı','Ⅱ Paused')"
-                  ></button>
-                  <button @click="edit(rule)" x-text="t('Düzenle','Edit')"></button>
-                  <button class="danger" @click="update(rule,true)" x-text="t('Sil','Delete')"></button>
-                </div></article
-            ></template>
-          </div>
-          <div class="box flat">
-            <div class="row pad">
-              <h2 x-text="t('Son 50 gönderim','Last 50 deliveries')"></h2>
-              <button @click="home()" x-text="t('↻ Yenile','↻ Refresh')"></button>
-            </div>
-            <div class="overflow-x-auto">
-              <table>
-                <thead>
-                  <tr>
-                    <th x-text="t('Zaman','Time')"></th>
-                    <th x-text="t('Otomasyon','Automation')"></th>
-                    <th x-text="t('Kullanıcı','User')"></th>
-                    <th x-text="t('Adım','Step')"></th>
-                    <th x-text="t('Durum','Status')"></th>
-                    <th x-text="t('Hata','Error')"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <template x-for="log in dashboard.logs" :key="log.id">
-                    <tr>
-                      <td x-text="new Date(log.created_at*1000).toLocaleString(lang)"></td>
-                      <td x-text="log.automation_name"></td>
-                      <td x-text="log.username"></td>
-                      <td x-text="log.step"></td>
-                      <td>
-                        <span
-                          :class="log.status==='sent'?'good':log.status==='error'?'bad':''"
-                          x-text="log.status==='sent'?t('Gönderildi','Sent'):log.status==='error'?t('Hata','Error'):t('Bekliyor','Pending')"
-                        ></span>
-                      </td>
-                      <td x-text="log.error||'—'"></td>
-                    </tr>
-                  </template>
-                </tbody>
-              </table>
-            </div>
-            <p
-              class="empty"
-              x-show="!dashboard.logs.length"
-              x-text="t('Henüz gönderim yok.','No deliveries yet.')"
-            ></p>
-          </div>
-        </section>
-        <section x-show="tab==='mcp'" class="narrow stack">
-          <div class="eyebrow">Remote MCP · Streamable HTTP</div>
-          <h1 x-text="t('AI’a Bağla (MCP)','Connect AI (MCP)')"></h1>
-          <div class="box stack">
-            <p
-              x-text="t('Anahtar otomasyonları yönetebilir ve kayıtları okuyabilir. Yalnızca bu sayfada gösterilir. Sohbette paylaşma.','This key can manage rules and read logs. It is shown only on this page. Never paste it into a chat.')"
-            ></p>
-            <div class="row">
-              <button
-                class="primary"
-                @click="rotate()"
-                x-text="state.hasKey?t('Anahtarı yenile','Rotate key'):t('Anahtar oluştur','Generate key')"
-              ></button>
-              <button
-                class="danger"
-                x-show="state.hasKey"
-                @click="rotate(true)"
-                x-text="t('İptal et','Revoke')"
-              ></button>
-            </div>
-            <div class="copy" x-show="key">
-              <input type="password" readonly :value="key" aria-label="MCP_API_KEY" /><button
-                @click="copy(key)"
-                x-text="t('Anahtarı kopyala','Copy key')"
-              ></button>
-            </div>
-            <div class="flex gap-2 flex-wrap">
-              <template x-for="name in clients"
-                ><button :class="{on:client===name}" @click="client=name" x-text="name"></button
-              ></template>
-            </div>
-            <p x-show="client==='Cursor'">~/.cursor/mcp.json</p>
-            <p x-show="client==='Claude Desktop'">claude_desktop_config.json · Node.js + mcp-remote</p>
-            <div x-show="client==='ChatGPT'" class="stack">
-              <p
-                x-text="t('Önce anahtar oluştur. ChatGPT web’de özel MCP eklentisi eklerken aşağıdaki adresi ve OAuth seçeneğini kullan. Dinamik kayıt (DCR) seç. OpenDM’de erişimi onayla. JSON eklenti dosyası içindir.','Generate a key first. For a custom ChatGPT web MCP plugin use this URL with OAuth and dynamic registration (DCR). Approve in OpenDM. JSON is for the plugin file.')"
-              ></p>
-              <div class="copy">
-                <input readonly :value="endpoint" aria-label="MCP URL" /><button
-                  @click="copy(endpoint)"
-                  x-text="t('Adresi kopyala','Copy URL')"
-                ></button>
               </div>
             </div>
-            <aside
-              x-show="client==='Responses API'"
-              x-text="t('OpenAI API kullanımı ücretli olabilir.','OpenAI API charges may apply.')"
-            ></aside>
-            <pre x-text="config"></pre>
-            <button
-              @click="copy(config)"
-              x-text="key?t('JSON’u kopyala','Copy JSON'):t('JSON şablonunu kopyala','Copy JSON template')"
-            ></button>
           </div>
-        </section>
-        <dialog x-ref="editor" class="box">
-          <form class="stack" @submit.prevent="save()">
-            <div class="row">
-              <h2
-                x-text="form.id?t('Otomasyonu düzenle','Edit automation'):t('Yeni otomasyon','New automation')"
-              ></h2>
-              <button type="button" :aria-label="t('Kapat','Close')" @click="$refs.editor.close()">
-                ×
+          <div class="signature">
+            OpenDM <span></span> <span x-text="t('Açık kaynak','Open source')"></span>
+          </div>
+        </div>
+        <div class="auth-side">
+          <div class="row auth-bar">
+            <strong class="brand"
+              ><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true">
+                <rect width="40" height="40" rx="13" fill="#315bff" />
+                <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
+                <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
+              ><span>Open<b>DM</b></span></strong
+            >
+            <div class="tools">
+              <button
+                class="icon"
+                @click="flipTheme"
+                :aria-label="isDark?t('Açık tema','Light theme'):t('Koyu tema','Dark theme')"
+                :title="isDark?t('Açık tema','Light theme'):t('Koyu tema','Dark theme')"
+              >
+                <svg class="ic"><use :href="isDark?'#i-sun':'#i-moon'" /></svg>
+              </button>
+              <button class="language" @click="change()" :title="t('Switch to English','Türkçeye geç')">
+                <svg class="ic" aria-hidden="true"><use href="#i-globe"></use></svg
+                ><span x-text="t('EN','TR')"></span>
               </button>
             </div>
+          </div>
+          <form x-show="!signed" class="sign-form stack" @submit.prevent="login()">
+            <div class="sign-emblem">
+              <svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg>
+            </div>
+            <div>
+              <h1 x-text="t('Panele giriş','Sign in to OpenDM')"></h1>
+              <p
+                x-text="t('Cloudflare’da belirlediğin yönetici parolasını gir.','Enter the admin password you set in Cloudflare.')"
+              ></p>
+            </div>
             <label
-              ><span x-text="t('İsim','Name')"></span><input x-model="form.name" required maxlength="80"
-            /></label>
-            <label
-              ><span x-text="t('Hedef','Target')"></span
-              ><select x-model.boolean="specific">
-                <option value="false" x-text="t('Tüm gönderiler','All posts')"></option>
-                <option value="true" x-text="t('Belirli gönderi','Specific post')"></option></select
+              ><span x-text="t('Yönetici parolası','Admin password')"></span>
+              <span class="password field"
+                ><input
+                  :type="reveal?'text':'password'"
+                  autocomplete="current-password"
+                  required
+                  x-model="password"
+                  placeholder="ADMIN_PASSWORD" />
+                <button
+                  class="icon"
+                  type="button"
+                  :class="{selected:reveal}"
+                  @click="reveal=!reveal"
+                  :aria-label="reveal?t('Gizle','Hide'):t('Parolayı göster','Show password')"
+                >
+                  <svg class="ic" aria-hidden="true"><use href="#i-eye"></use></svg></button></span
             ></label>
-            <label x-show="specific"
-              >Media ID<input x-model="form.media_id" :disabled="!specific" pattern="[0-9]+" required
-            /></label>
-            <label
-              ><span
-                x-text="t('Tetikleyici kelimeler (virgülle ayır)','Keywords (comma-separated)')"
-              ></span
-              ><input
-                x-model="form.keywords"
-                required
-                maxlength="500"
-                :placeholder="t('katalog, bilgi','catalog, info')"
-            /></label>
-            <label
-              ><span x-text="t('Açılış DM metni','Opening DM')"></span
-              ><textarea
-                x-model="form.opening"
-                required
-                maxlength="1000"
-                :placeholder="t('Merhaba {username}!','Hello {username}!')"
-              ></textarea>
-            </label>
-            <label class="check"
-              ><input
-                type="checkbox"
-                x-model="two"
-                @change="if(two&&!form.button)form.button=t('Linki Gönder','Send link')" /><span
-                x-text="t('İkinci mesajı düğmeye basınca gönder','Send second message on Quick Reply')"
-              ></span
-            ></label>
-            <div x-show="two" class="stack">
+            <button class="primary big" :disabled="busy">
+              <span x-text="t('Giriş yap','Sign in')"></span
+              ><svg class="ic" aria-hidden="true"><use href="#i-arrow"></use></svg>
+            </button>
+            <a class="guide" :href="guide" target="_blank" rel="noopener"
+              ><svg class="ic" aria-hidden="true"><use href="#i-book"></use></svg
+              ><span x-text="t('Kurulum rehberi','Setup guide')"></span
+            ></a>
+          </form>
+          <div x-show="signed&&approval" class="sign-form stack">
+            <div class="sign-emblem">
+              <svg class="ic" aria-hidden="true"><use href="#i-plug"></use></svg>
+            </div>
+            <h2 x-text="t('ChatGPT erişimini onayla','Authorize ChatGPT')"></h2>
+            <p
+              x-text="t('Yalnızca ChatGPT’de kendin başlattıysan onayla. ChatGPT 24 saat boyunca otomasyon oluşturabilir, duraklatabilir ve kullanıcı adları dahil kayıtları okuyabilir.','Approve only if you started this in ChatGPT. For 24 hours ChatGPT can create and pause automations and read logs including usernames.')"
+            ></p>
+            <p
+              x-show="!state.hasKey"
+              x-text="t('Önce panelden bir MCP anahtarı oluştur.','Generate an MCP key in the dashboard first.')"
+            ></p>
+            <div class="row">
+              <a href="/"><span x-text="t('Vazgeç','Cancel')"></span></a
+              ><button class="primary" :disabled="!state.hasKey||busy" @click="approve()">
+                <span x-text="t('İzin ver','Allow')"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div x-show="signed&&!approval" class="workspace" :class="{compact,drawer}">
+        <div class="shade" x-show="mobile&&drawer" @click="drawer=false"></div>
+        <aside class="sidebar" :inert="mobile&&!drawer">
+          <div class="brand-row">
+            <strong class="brand"
+              ><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true">
+                <rect width="40" height="40" rx="13" fill="#315bff" />
+                <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
+                <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
+              ><span>Open<b>DM</b></span></strong
+            ><button class="icon mobile" @click="drawer=false" :aria-label="t('Kapat','Close')">
+              <svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg>
+            </button>
+          </div>
+          <nav>
+            <template x-for="(item,n) in menu" :key="item[0]"
+              ><div>
+                <div
+                  class="group-label"
+                  x-show="n===0||n===3"
+                  x-text="n===0?t('Çalışma alanı','Workspace'):t('Bağlantılar','Connections')"
+                ></div>
+                <button
+                  @click="go(item[0])"
+                  :class="{selected:item[0]===tab}"
+                  :aria-current="tab===item[0]?'page':null"
+                  :title="item[2]"
+                  :aria-label="item[2]"
+                >
+                  <svg class="ic"><use :href="'#i-'+item[1]" /></svg><span x-text="item[2]"></span>
+                </button></div
+            ></template>
+          </nav>
+          <div class="side-bottom">
+            <a :href="guide" target="_blank" rel="noopener" :title="t('Kurulum rehberi','Setup guide')"
+              ><svg class="ic" aria-hidden="true"><use href="#i-book"></use></svg
+              ><span x-text="t('Kurulum rehberi','Setup guide')"></span
+              ><svg class="ic" aria-hidden="true"><use href="#i-link"></use></svg
+            ></a>
+            <button @click="logout()" :title="t('Çıkış yap','Sign out')">
+              <svg class="ic" aria-hidden="true"><use href="#i-exit"></use></svg
+              ><span x-text="t('Çıkış yap','Sign out')"></span>
+            </button>
+          </div>
+        </aside>
+        <div class="body">
+          <header class="row">
+            <div class="inline">
+              <button
+                class="icon"
+                @click="fold()"
+                :aria-expanded="mobile?drawer:!compact"
+                :aria-label="t('Menü','Menu')"
+              >
+                <svg class="ic" aria-hidden="true"><use href="#i-menu"></use></svg>
+              </button>
+              <div class="breadcrumb">
+                OpenDM <svg class="ic" aria-hidden="true"><use href="#i-chevron"></use></svg
+                ><strong x-text="title"></strong>
+              </div>
+              <div class="mobile">
+                <strong class="brand"
+                  ><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true">
+                    <rect width="40" height="40" rx="13" fill="#315bff" />
+                    <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
+                    <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
+                  ><span>Open<b>DM</b></span></strong
+                >
+              </div>
+            </div>
+            <div class="inline end">
+              <div class="tools">
+                <button
+                  class="icon"
+                  @click="flipTheme"
+                  :aria-label="isDark?t('Açık tema','Light theme'):t('Koyu tema','Dark theme')"
+                  :title="isDark?t('Açık tema','Light theme'):t('Koyu tema','Dark theme')"
+                >
+                  <svg class="ic"><use :href="isDark?'#i-sun':'#i-moon'" /></svg>
+                </button>
+                <button
+                  class="language"
+                  @click="change()"
+                  :title="t('Switch to English','Türkçeye geç')"
+                >
+                  <svg class="ic" aria-hidden="true"><use href="#i-globe"></use></svg
+                  ><span x-text="t('EN','TR')"></span>
+                </button>
+              </div>
+              <button
+                class="account"
+                @click="go('setup')"
+                :title="t('Instagram kurulumu','Instagram setup')"
+              >
+                <span class="insta"
+                  ><svg class="ic" aria-hidden="true"><use href="#i-instagram"></use></svg
+                ></span>
+                <span class="account-info"
+                  ><b x-text="state.tested?'@'+state.tested:'Instagram'"></b
+                  ><small
+                    :class="{online:state.tested}"
+                    x-text="state.tested?t('Bağlı','Connected'):t('Kurulum bekliyor','Setup pending')"
+                  ></small></span
+                ><svg class="ic" aria-hidden="true"><use href="#i-chevron"></use></svg>
+              </button>
+            </div>
+          </header>
+          <main>
+            <div class="row heading">
+              <div>
+                <h1 x-text="title"></h1>
+                <p
+                  x-show="tab==='home'"
+                  x-text="new Date().toLocaleDateString(lang,{day:'numeric',month:'long',year:'numeric',weekday:'long'})"
+                ></p>
+                <p
+                  x-show="tab==='rules'"
+                  x-text="t('Yorumlara gönderilecek özel mesajları yönet.','Manage private replies to comments.')"
+                ></p>
+                <p
+                  x-show="tab==='logs'"
+                  x-text="t('Son 50 gönderim denemesini incele.','Review the last 50 delivery attempts.')"
+                ></p>
+                <p
+                  x-show="tab==='setup'"
+                  x-text="t('Profesyonel hesabını dört adımda bağla.','Connect your professional account in four steps.')"
+                ></p>
+                <p x-show="tab==='mcp'">Remote MCP · Streamable HTTP</p>
+              </div>
+              <div class="inline" x-show="['home','rules','logs'].includes(tab)">
+                <button
+                  class="refresh"
+                  :class="{wide:tab==='logs'}"
+                  :disabled="busy"
+                  @click="go(tab)"
+                  :aria-label="t('Yenile','Refresh')"
+                  :title="t('Yenile','Refresh')"
+                >
+                  <svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg
+                  ><span x-show="tab==='logs'" x-text="t('Yenile','Refresh')"></span>
+                </button>
+                <button class="primary" x-show="tab!=='logs'" @click="edit()">
+                  <svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg
+                  ><span x-text="t('Yeni otomasyon','New automation')"></span>
+                </button>
+              </div>
+            </div>
+            <div x-show="!state.tested&&['home','rules'].includes(tab)" class="hint row">
+              <span
+                ><span
+                  x-text="t('DM göndermek için Instagram hesabını bağla.','Connect Instagram to send DMs.')"
+                ></span></span
+              ><button class="link" @click="go('setup')">
+                <span x-text="t('Kuruluma git','Go to setup')"></span
+                ><svg class="ic" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+            </div>
+
+            <section class="stack" x-show="tab==='home'">
+              <div class="metrics">
+                <template x-for="card in summary" :key="card[0]">
+                  <div class="panel metric" :data-metric="card[0]">
+                    <i class="badge"
+                      ><svg class="ic"><use :href="'#i-'+card[0]" /></svg
+                    ></i>
+                    <div>
+                      <p x-text="card[1]"></p>
+                      <strong x-text="number(card[2])"></strong>
+                    </div>
+                  </div>
+                </template>
+              </div>
+              <div class="reports">
+                <div class="panel chart">
+                  <div class="row">
+                    <h2 x-text="t('DM gönderimleri','DM activity')"></h2>
+                    <select class="mini" x-model.number="range" :aria-label="t('Dönem','Period')">
+                      <template x-for="n in [7,14,30]"
+                        ><option :value="n" x-text="t('Son '+n+' gün','Last '+n+' days')"></option
+                      ></template>
+                    </select>
+                  </div>
+                  <div class="chart-caption">
+                    <span class="dot"></span
+                    ><span x-text="number(chart.sum)+' '+t('gönderim','sent')"></span><small>UTC</small>
+                  </div>
+                  <div class="plot" :class="{'no-data':!chart.sum}">
+                    <div class="axes">
+                      <template x-for="label in chart.labels"
+                        ><div><span x-text="number(label)"></span></div
+                      ></template>
+                    </div>
+                    <div class="columns">
+                      <template x-for="(column,n) in chart.columns" :key="n"
+                        ><div
+                          class="column"
+                          :tabindex="chart.sum?0:-1"
+                          :aria-label="column.label+' · '+column.value"
+                        >
+                          <div class="bar" :style="{height:column.height+'%'}"></div>
+                          <small x-show="column.show" x-text="column.label"></small>
+                          <div
+                            class="tip"
+                            x-show="chart.sum"
+                            x-text="column.label+' · '+number(column.value)+' DM'"
+                          ></div></div
+                      ></template>
+                    </div>
+                    <div class="no-chart" x-show="!chart.sum">
+                      <svg class="ic" aria-hidden="true"><use href="#i-send"></use></svg
+                      ><span
+                        x-text="t('Bu dönemde DM gönderilmedi.','No DMs sent in this period.')"
+                      ></span>
+                    </div>
+                  </div>
+                </div>
+                <div class="panel split">
+                  <div class="row">
+                    <h2 x-text="t('Otomasyonlar','Automations')"></h2>
+                    <button
+                      class="icon"
+                      @click="go('rules')"
+                      :aria-label="t('Tüm otomasyonlar','All automations')"
+                    >
+                      <svg class="ic" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                    </button>
+                  </div>
+                  <div
+                    class="donut"
+                    :style="{'--active':ratio+'%'}"
+                    :class="{none:!dashboard.rules.length}"
+                  >
+                    <div>
+                      <strong x-text="dashboard.rules.length"></strong>
+                      <p x-text="t('Toplam','Total')"></p>
+                    </div>
+                  </div>
+                  <div class="legend">
+                    <span class="dot"></span><span x-text="t('Aktif','Active')"></span
+                    ><b x-text="dashboard.stats.active||0"></b>
+                  </div>
+                  <div class="legend muted">
+                    <span class="dot"></span><span x-text="t('Duraklatıldı','Paused')"></span
+                    ><b x-text="dashboard.rules.length-(dashboard.stats.active||0)"></b>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section x-show="tab==='rules'" class="panel inset">
+              <div class="filters">
+                <label class="search field"
+                  ><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg
+                  ><input
+                    type="search"
+                    x-model="search"
+                    :placeholder="t('Otomasyon veya kelime ara','Search names or keywords')"
+                /></label>
+                <select x-model="ruleFilter" class="mini" :aria-label="t('Durum','Status')">
+                  <option value="all" x-text="t('Tüm durumlar','All statuses')"></option>
+                  <option value="active" x-text="t('Aktif','Active')"></option>
+                  <option value="paused" x-text="t('Duraklatıldı','Paused')"></option>
+                </select>
+              </div>
+              <template x-for="rule in visibleRules" :key="rule.id">
+                <article>
+                  <div class="rule-main">
+                    <i class="badge"
+                      ><svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg
+                    ></i>
+                    <div>
+                      <h3 x-text="rule.name"></h3>
+                      <p
+                        x-text="(rule.media_id?'Media ID '+rule.media_id:t('Tüm gönderiler','All posts'))+' · '+(rule.button?t('2 adım','2 steps'):t('1 adım','1 step'))"
+                      ></p>
+                      <div class="tags">
+                        <template x-for="word in rule.keywords.split(',')"
+                          ><code x-text="word.trim()"></code
+                        ></template>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="inline actions">
+                    <button
+                      role="switch"
+                      :aria-checked="!!rule.active"
+                      :aria-label="rule.name"
+                      @click="update(rule)"
+                      :disabled="busy"
+                      :title="rule.active?t('Duraklat','Pause'):t('Etkinleştir','Enable')"
+                    >
+                      <span class="switch"></span
+                      ><span x-text="rule.active?t('Aktif','Active'):t('Duraklatıldı','Paused')"></span>
+                    </button>
+                    <button @click="edit(rule)">
+                      <svg class="ic" aria-hidden="true"><use href="#i-edit"></use></svg
+                      ><span x-text="t('Düzenle','Edit')"></span>
+                    </button>
+                    <button
+                      class="icon danger"
+                      @click="update(rule,true)"
+                      :aria-label="t('Sil','Delete')"
+                      :title="t('Sil','Delete')"
+                    >
+                      <svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>
+                    </button>
+                  </div></article
+              ></template>
+              <div class="empty" x-show="!visibleRules.length">
+                <i class="badge"
+                  ><svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg
+                ></i>
+                <h3
+                  x-text="dashboard.rules.length?t('Eşleşme bulunamadı','No results'):t('İlk otomasyonunu oluştur','Create your first automation')"
+                ></h3>
+                <p
+                  x-show="!dashboard.rules.length"
+                  x-text="t('Bir kelime seç ve özel mesajını yaz.','Pick a keyword and write your private reply.')"
+                ></p>
+                <button x-show="!dashboard.rules.length" @click="edit()">
+                  <svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg
+                  ><span x-text="t('Otomasyon oluştur','Create automation')"></span>
+                </button>
+              </div>
+            </section>
+            <section class="panel inset history" x-show="['home','logs'].includes(tab)">
+              <div class="row block-heading" x-show="tab==='home'">
+                <h2 x-text="t('Son gönderimler','Recent deliveries')"></h2>
+                <button class="link" @click="go('logs')">
+                  <span x-text="t('Tümünü gör','View all')"></span
+                  ><svg class="ic" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                </button>
+              </div>
+              <div class="filters" x-show="tab==='logs'">
+                <label class="field search"
+                  ><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg
+                  ><input
+                    type="search"
+                    x-model="search"
+                    :placeholder="t('Kullanıcı, otomasyon veya hata ara','Search users, rules or errors')"
+                /></label>
+                <select x-model="logFilter" class="mini" :aria-label="t('Durum','Status')">
+                  <option value="all" x-text="t('Tüm durumlar','All statuses')"></option>
+                  <template x-for="s in ['sent','pending','error']"
+                    ><option :value="s" x-text="status(s)"></option
+                  ></template>
+                </select>
+              </div>
+              <div class="list-head log-row" x-show="rows.length">
+                <span x-text="t('Alıcı','Recipient')"></span
+                ><span x-text="t('Otomasyon','Automation')"></span
+                ><span x-text="t('Mesaj','Message')"></span><span x-text="t('Zaman','Time')"></span
+                ><span x-text="t('Durum','Status')"></span>
+              </div>
+              <template x-for="log in rows" :key="log.id">
+                <div class="log-row">
+                  <div class="who">
+                    <span x-text="(log.username||'?')[0].toUpperCase()"></span
+                    ><strong x-text="log.username?'@'+log.username:'—'"></strong>
+                  </div>
+                  <div class="name" x-text="log.automation_name"></div>
+                  <div
+                    class="kind"
+                    x-text="log.step===1?t('Açılış DM','Opening DM'):t('İkinci DM','Follow-up')"
+                  ></div>
+                  <time
+                    x-text="stamp(log.created_at)"
+                    :title="new Date(log.created_at*1000).toLocaleString(lang)"
+                  ></time>
+                  <span class="status" :class="log.status" x-text="status(log.status)"></span>
+                  <div class="err" x-show="log.error" x-text="log.error"></div></div
+              ></template>
+              <div class="empty" x-show="!rows.length">
+                <i class="badge"
+                  ><svg class="ic" aria-hidden="true"><use href="#i-chat"></use></svg
+                ></i>
+                <h3
+                  x-text="dashboard.logs.length?t('Eşleşme bulunamadı','No results'):t('Henüz gönderim yok','No deliveries yet')"
+                ></h3>
+                <p
+                  x-show="!dashboard.logs.length"
+                  x-text="t('İlk DM gönderildiğinde durumu burada görünecek.','Your first DM will appear here with its delivery status.')"
+                ></p>
+              </div>
+            </section>
+
+            <section class="setup" x-show="tab==='setup'">
+              <div class="panel progress">
+                <template x-for="(s,n) in steps" :key="n">
+                  <button
+                    :disabled="n>1&&!state.account"
+                    :class="{current:step===n+1,done:step>n+1}"
+                    :aria-current="step===n+1?'step':null"
+                    @click="step=n+1"
+                  >
+                    <span class="step-num"
+                      ><span x-show="step<=n+1" x-text="n+1"></span
+                      ><svg class="ic" x-show="step>n+1"><use href="#i-check" /></svg
+                    ></span>
+                    <span><b x-text="s[0]"></b><small x-text="s[1]"></small></span>
+                  </button>
+                </template>
+              </div>
+              <div class="panel stage">
+                <div class="row">
+                  <div class="pair">
+                    <i class="insta"
+                      ><svg class="ic" aria-hidden="true"><use href="#i-instagram"></use></svg></i
+                    ><span></span
+                    ><i class="pair-link"
+                      ><svg class="ic" aria-hidden="true"><use href="#i-plug"></use></svg></i
+                    ><span></span
+                    ><strong class="brand"
+                      ><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true">
+                        <rect width="40" height="40" rx="13" fill="#315bff" />
+                        <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z" />
+                        <path fill="#315bff" d="M10 20 27 13 21 28 18 22 24 16 16 21Z" /></svg
+                      ><span>Open<b>DM</b></span></strong
+                    >
+                  </div>
+                  <small x-text="t('Adım ','Step ')+step+' / 4'"></small>
+                </div>
+                <div class="stack" x-show="step===1">
+                  <h2 x-text="t('Meta uygulamanı oluştur','Create your Meta app')"></h2>
+                  <ol>
+                    <li
+                      x-text="t('Meta for Developers’da Uygulama oluştur seçeneğini aç ve uygulamana bir ad ver.','In Meta for Developers, choose Create app and give your app a name.')"
+                    ></li>
+                    <li
+                      x-text="t('Instagram içerik ve mesaj yönetimini seç. Instagram API with Instagram Login kurulumunu aç.','Select Instagram content and messaging. Open Instagram API with Instagram Login.')"
+                    ></li>
+                    <li
+                      x-text="t('Business veya Creator hesabını ekle. Gerekirse test davetini kabul et ve erişim anahtarı üret.','Add a Business or Creator account. Accept any tester invitation and generate an access token.')"
+                    ></li>
+                  </ol>
+                  <div class="permissions">
+                    <strong x-text="t('Gerekli izinler','Required permissions')"></strong>
+                    <div class="tags">
+                      <code>instagram_business_basic</code><code>instagram_business_manage_comments</code
+                      ><code>instagram_business_manage_messages</code>
+                    </div>
+                  </div>
+                  <div class="row foot">
+                    <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener"
+                      >Meta for Developers
+                      <svg class="ic" aria-hidden="true"><use href="#i-link"></use></svg></a
+                    ><button class="primary" @click="step++">
+                      <span x-text="t('Devam','Continue')"></span
+                      ><svg class="ic" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                    </button>
+                  </div>
+                </div>
+                <form x-show="step===2" class="stack" @submit.prevent="connect()">
+                  <h2 x-text="t('Hesap bilgilerini gir','Enter account details')"></h2>
+                  <p
+                    x-text="t('Bilgiler D1’de AES-GCM ile şifrelenir. Güncellerken üç alanı da doldur.','Details are encrypted in D1 with AES-GCM. Re-enter all three fields to update.')"
+                  ></p>
+                  <label
+                    >Instagram Access Token<input
+                      type="password"
+                      autocomplete="off"
+                      x-model="creds.token"
+                      required
+                  /></label>
+                  <label
+                    >App Secret<input type="password" autocomplete="off" x-model="creds.secret" required
+                  /></label>
+                  <label
+                    >Instagram Account ID<input
+                      x-model="creds.account"
+                      inputmode="numeric"
+                      pattern="[0-9]+"
+                      required
+                  /></label>
+                  <div class="row foot">
+                    <button type="button" class="link" @click="step--">
+                      <svg class="ic" aria-hidden="true"><use href="#i-back"></use></svg
+                      ><span x-text="t('Geri','Back')"></span></button
+                    ><button class="primary" :disabled="busy">
+                      <span x-text="t('Kaydet ve devam et','Save and continue')"></span
+                      ><svg class="ic" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                    </button>
+                  </div>
+                </form>
+                <div x-show="step===3" class="stack">
+                  <h2 x-text="t('Webhook’u doğrula','Verify your webhook')"></h2>
+                  <p
+                    x-text="t('Meta’da Instagram → Webhooks bölümüne bu değerleri gir. Doğrula ve kaydet seçeneğini kullan.','Copy these values into Instagram → Webhooks in Meta. Select Verify and save.')"
+                  ></p>
+                  <div>
+                    <span class="label">Webhook URL</span>
+                    <div class="field">
+                      <input readonly :value="state.webhook" aria-label="Webhook URL" /><button
+                        type="button"
+                        class="link"
+                        @click="copy(state.webhook)"
+                        :aria-label="t('Kopyala','Copy')"
+                      >
+                        <svg class="ic" aria-hidden="true"><use href="#i-copy"></use></svg
+                        ><span x-text="t('Kopyala','Copy')"></span>
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <span class="label">Verify Token</span>
+                    <div class="field">
+                      <input readonly :value="state.verify" aria-label="Verify Token" /><button
+                        type="button"
+                        class="link"
+                        @click="copy(state.verify)"
+                        :aria-label="t('Kopyala','Copy')"
+                      >
+                        <svg class="ic" aria-hidden="true"><use href="#i-copy"></use></svg
+                        ><span x-text="t('Kopyala','Copy')"></span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="tags">
+                    <span x-text="t('Etkinleştirilecek alanlar','Subscribe to these fields')"></span
+                    ><code>comments</code><code>messages</code>
+                  </div>
+                  <div class="row foot">
+                    <button type="button" class="link" @click="step--">
+                      <svg class="ic" aria-hidden="true"><use href="#i-back"></use></svg
+                      ><span x-text="t('Geri','Back')"></span></button
+                    ><button class="primary" @click="step++">
+                      <span x-text="t('Devam','Continue')"></span
+                      ><svg class="ic" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                    </button>
+                  </div>
+                </div>
+                <div x-show="step===4" class="stack">
+                  <h2 x-text="t('Instagram bağlantısını test et','Test Instagram connection')"></h2>
+                  <p
+                    x-text="t('Hesap /me üzerinden kontrol edilir. Webhook doğrulandıysa comments ve messages abonelikleri etkinleşir.','Checks your account via /me and enables comments and messages for the verified webhook.')"
+                  ></p>
+                  <button class="primary" :disabled="busy" @click="test()">
+                    <svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg
+                    ><span
+                      x-text="busy?t('Bekle…','Wait…'):t('Bağlantıyı Canlı Test Et','Test live connection')"
+                    ></span>
+                  </button>
+                  <template x-if="result"
+                    ><div class="feedback" :class="result.ok?'sent':'error'">
+                      <strong
+                        x-text="(result.username?'@'+result.username:'—')+' · '+(result.type==='BUSINESS'?'Business':result.type?.includes('CREATOR')?'Creator':result.type||'—')"
+                      ></strong>
+                      <div
+                        x-text="'Webhook · '+(result.verified?t('Doğrulandı','Verified'):t('Doğrulanmadı','Unverified'))"
+                      ></div>
+                      <div
+                        x-text="t('Abonelikler','Subscriptions')+' · '+(result.subscribed?t('Etkin','Enabled'):t('Kontrol et','Check setup'))"
+                      ></div>
+                      <span x-text="result.error"></span></div
+                  ></template>
+                  <div class="hint">
+                    <b>Conversation Routing</b><br /><span
+                      x-text="t('ManyChat’ten geçiyorsan Meta Business Suite’te mesaj yönlendirmesini kontrol et. Bu uygulamayı varsayılan yap ve çakışan akışları kapat.','Moving from ManyChat? Check routing in Meta Business Suite. Set this app as default and disable conflicting flows.')"
+                    ></span>
+                  </div>
+                  <div class="row foot">
+                    <button type="button" class="link" @click="step--">
+                      <svg class="ic" aria-hidden="true"><use href="#i-back"></use></svg
+                      ><span x-text="t('Geri','Back')"></span></button
+                    ><button :disabled="!state.tested" @click="go()">
+                      <span x-text="t('Paneli aç','Open dashboard')"></span
+                      ><svg class="ic" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section x-show="tab==='mcp'" class="mcp">
+              <div class="panel stack">
+                <i class="badge"
+                  ><svg class="ic" aria-hidden="true"><use href="#i-key"></use></svg
+                ></i>
+                <h2 x-text="t('Erişim anahtarı','Access key')"></h2>
+                <p
+                  x-text="t('Anahtar otomasyonları yönetebilir ve kayıtları okuyabilir. Yalnızca bu sayfada gösterilir. Sohbette paylaşma.','This key can manage rules and read logs. It is only shown on this page. Never share it in a chat.')"
+                ></p>
+                <div class="field" x-show="key">
+                  <input type="password" readonly :value="key" aria-label="MCP_API_KEY" /><button
+                    class="link"
+                    @click="copy(key)"
+                    :aria-label="t('Anahtarı kopyala','Copy key')"
+                  >
+                    <svg class="ic" aria-hidden="true"><use href="#i-copy"></use></svg>
+                  </button>
+                </div>
+                <button
+                  class="primary"
+                  @click="rotate()"
+                  x-text="state.hasKey?t('Anahtarı yenile','Rotate key'):t('Anahtar oluştur','Generate key')"
+                ></button>
+                <button class="danger" x-show="state.hasKey" @click="rotate(true)">
+                  <span x-text="t('Anahtarı iptal et','Revoke key')"></span>
+                </button>
+              </div>
+              <div class="panel stack">
+                <h2 x-text="t('Bağlantı ayarları','Connection settings')"></h2>
+                <div class="clients">
+                  <template x-for="name in clients"
+                    ><button
+                      :class="{selected:client===name}"
+                      @click="client=name"
+                      x-text="name"
+                    ></button
+                  ></template>
+                </div>
+                <p x-show="client==='Cursor'">~/.cursor/mcp.json</p>
+                <p x-show="client==='Claude Desktop'">
+                  claude_desktop_config.json · Node.js + mcp-remote
+                </p>
+                <div x-show="client==='ChatGPT'" class="stack">
+                  <p
+                    x-text="t('Önce anahtar oluştur. ChatGPT web’de özel MCP eklentisi eklerken bu adresi, OAuth ve dinamik kayıt (DCR) seçeneklerini kullan. OpenDM’de erişimi onayla. JSON eklenti dosyası içindir.','Generate a key first. For a custom ChatGPT web MCP plugin use this URL with OAuth and dynamic registration (DCR). Approve in OpenDM. JSON is for the plugin file.')"
+                  ></p>
+                  <div>
+                    <span class="label">MCP URL</span>
+                    <div class="field">
+                      <input readonly :value="endpoint" aria-label="MCP URL" /><button
+                        type="button"
+                        class="link"
+                        @click="copy(endpoint)"
+                        :aria-label="t('Kopyala','Copy')"
+                      >
+                        <svg class="ic" aria-hidden="true"><use href="#i-copy"></use></svg
+                        ><span x-text="t('Kopyala','Copy')"></span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="hint" x-show="client==='Responses API'">
+                  <span
+                    x-text="t('OpenAI API kullanımı ücretli olabilir.','OpenAI API charges may apply.')"
+                  ></span>
+                </div>
+                <pre x-text="config"></pre>
+                <button @click="copy(config)">
+                  <svg class="ic" aria-hidden="true"><use href="#i-copy"></use></svg
+                  ><span
+                    x-text="key||client==='ChatGPT'?t('JSON’u kopyala','Copy JSON'):t('JSON şablonunu kopyala','Copy JSON template')"
+                  ></span>
+                </button>
+              </div>
+            </section>
+          </main>
+        </div>
+      </div>
+      <dialog x-ref="editor" aria-labelledby="edit-title">
+        <form @submit.prevent="save()">
+          <div class="row dialog-top">
+            <h2
+              id="edit-title"
+              x-text="form.id?t('Otomasyonu düzenle','Edit automation'):t('Yeni otomasyon','New automation')"
+            ></h2>
+            <button
+              type="button"
+              class="icon"
+              :aria-label="t('Kapat','Close')"
+              @click="$refs.editor.close()"
+            >
+              <svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg>
+            </button>
+          </div>
+          <div class="edit-grid" x-ref="fields">
+            <div class="stack">
               <label
-                ><span x-text="t('Düğme','Button')"></span
-                ><input x-model="form.button" :disabled="!two" required maxlength="20"
+                ><span x-text="t('İsim','Name')"></span
+                ><input
+                  x-model="form.name"
+                  maxlength="80"
+                  :placeholder="t('Örn. Ürün kataloğu','e.g. Product catalog')"
+                  required
               /></label>
               <label
-                ><span x-text="t('İkinci mesaj ve bağlantı','Follow-up and link')"></span
-                ><textarea x-model="form.followup" :disabled="!two" required maxlength="1000"></textarea>
-              </label>
-            </div>
-            <div class="row">
-              <label class="check"
-                ><input type="checkbox" x-model="form.active" /><span x-text="t('Aktif','Active')"></span
+                ><span x-text="t('Hedef','Target')"></span
+                ><select x-model.boolean="specific">
+                  <option value="false" x-text="t('Tüm gönderiler','All posts')"></option>
+                  <option value="true" x-text="t('Belirli gönderi','Specific post')"></option></select
               ></label>
-              <button class="primary" :disabled="busy" x-text="t('Kaydet','Save')"></button>
+              <label x-show="specific"
+                >Media ID<input required pattern="[0-9]+" x-model="form.media_id" :disabled="!specific"
+              /></label>
+              <label
+                ><span
+                  x-text="t('Tetikleyici kelimeler (virgülle ayır)','Keywords (comma-separated)')"
+                ></span
+                ><input
+                  required
+                  x-model="form.keywords"
+                  maxlength="500"
+                  :placeholder="t('katalog, bilgi','catalog, info')"
+              /></label>
+              <label
+                ><span x-text="t('Açılış DM metni','Opening DM')"></span
+                ><textarea
+                  x-model="form.opening"
+                  required
+                  maxlength="1000"
+                  :placeholder="t('Merhaba {username}!','Hello {username}!')"
+                ></textarea>
+              </label>
+              <label class="check"
+                ><input
+                  type="checkbox"
+                  x-model="two"
+                  @change="if($event.target.checked&&!form.button)form.button=t('Linki Gönder','Send link')" /><span
+                  x-text="t('Düğmeye basılınca ikinci mesajı gönder','Send follow-up on Quick Reply')"
+                ></span
+              ></label>
+              <div x-show="two" class="stack">
+                <label
+                  ><span x-text="t('Düğme','Button')"></span
+                  ><input x-model="form.button" :disabled="!two" required maxlength="20"
+                /></label>
+                <label
+                  ><span x-text="t('İkinci mesaj ve bağlantı','Follow-up and link')"></span
+                  ><textarea
+                    x-model="form.followup"
+                    :disabled="!two"
+                    required
+                    maxlength="1000"
+                  ></textarea>
+                </label>
+              </div>
             </div>
-            <div role="alert" class="feedback bad" x-show="notice&&failed" x-text="notice"></div>
-          </form>
-        </dialog>
-      </div>
-    </main>
-    <div role="status" class="toast" :class="{bad:failed}" x-show="notice" x-cloak x-text="notice"></div>
+            <div class="preview">
+              <h3 x-text="t('Mesaj önizlemesi','Message preview')"></h3>
+              <div class="phone">
+                <div class="inline">
+                  <i class="insta"
+                    ><svg class="ic" aria-hidden="true"><use href="#i-instagram"></use></svg></i
+                  ><b x-text="state.tested?'@'+state.tested:'Instagram'"></b>
+                </div>
+                <p x-text="t('Deniz yorum yaptı','Deniz commented')"></p>
+                <div class="reply" x-text="form.keywords.split(',')[0]||t('katalog','catalog')"></div>
+                <div
+                  class="bubble"
+                  x-text="preview(form.opening)||t('Merhaba deniz!','Hello deniz!')"
+                ></div>
+                <template x-if="two"
+                  ><div class="stack">
+                    <div class="quick" x-text="form.button||t('Linki Gönder','Send link')"></div>
+                    <div
+                      class="bubble"
+                      x-text="preview(form.followup)||t('İkinci mesajın','Your follow-up')"
+                    ></div></div
+                ></template>
+              </div>
+            </div>
+          </div>
+          <div role="alert" class="feedback error" x-show="notice&&failed" x-text="notice"></div>
+          <div class="row dialog-bottom">
+            <label class="check"
+              ><input type="checkbox" x-model="form.active" /><span x-text="t('Aktif','Active')"></span
+            ></label>
+            <button class="primary" :disabled="busy">
+              <svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg
+              ><span x-text="t('Kaydet','Save')"></span>
+            </button>
+          </div>
+        </form>
+      </dialog>
+      <div role="status" class="toast" x-show="notice" :class="{error:failed}" x-text="notice"></div>
+    </div>
   </body>
 </html>

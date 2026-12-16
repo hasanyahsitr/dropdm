@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { getSignedCookie, setSignedCookie, deleteCookie } from 'hono/cookie'
 import { type App, init, get, set, random, digest, equal, saveAccount, readAccount } from './storage'
-import { field, Invalid, list, logs, numeric, save, stats, toggle } from './automations'
+import { activity, field, Invalid, list, logs, numeric, save, stats, toggle } from './automations'
 import { testConnection, webhook } from './meta'
 import { mcp } from './mcp'
 import oauth, { authorize } from './oauth'
@@ -122,7 +122,14 @@ app.post('/api/test', async (c) => {
 })
 app.get('/api/dashboard', async (c) => {
   const db = c.env.DB
-  return c.json({ rules: await list(db), stats: await stats(db), logs: await logs(db) })
+  const [rules, totals, recent, days] = await Promise.all([list(db), stats(db), logs(db), activity(db)])
+  return c.json({
+    rules,
+    stats: totals,
+    logs: recent,
+    days,
+    today: new Date().toISOString().slice(0, 10),
+  })
 })
 app.post('/api/automations', async (c) => c.json(await save(c.env.DB, await input(c)), 201))
 app.put('/api/automations/:id', async (c) => {

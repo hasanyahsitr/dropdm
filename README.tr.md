@@ -8,6 +8,12 @@ OpenDM, Instagram yorumlarına otomatik özel mesaj gönderen açık kaynaklı b
 
 [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) ve [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) kotaları içinde, ücretsiz workers.dev adresiyle **barındırma maliyeti 0 TL** olabilir. Kota dolunca gönderimler kesilebilir. VPS, PostgreSQL, Redis veya yapay zekâ aboneliği gerekmez. İsteğe bağlı yapay zekâ hizmetleri ücretli olabilir.
 
+## Yönetim paneli
+
+İlk açılışta panel cihazının açık veya koyu temasını kullanır. Üstteki ay ya da güneş simgesiyle temayı değiştirebilirsin. Tema, dil ve masaüstü menü tercihin tarayıcında saklanır. Genel bakış grafiği bugün dahil son 7, 14 veya 30 takvim günündeki başarılı gönderimleri UTC’ye göre gösterir. Son 24 saat kartı geriye dönük 24 saati kapsar. Mesaj geçmişindeki saatler yereldir.
+
+Otomasyonları ad, tetikleyici kelime veya gönderi kimliğiyle ara. Düzenleyicide açılış mesajını ve isteğe bağlı ikinci mesajı örnek bir kullanıcı adıyla önizleyebilirsin. Önizleme sırasında DM gönderilmez.
+
 ## Yaklaşık beş dakikada kurulum
 
 GitHub, Cloudflare, Meta geliştirici hesabı ve Instagram Business veya Creator hesabını hazırla. Süre tahmini, hesaplar ve izinler hazır olduğunda geçerli. Meta incelemesi ve dağıtım daha uzun sürebilir.

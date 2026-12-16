@@ -83,6 +83,21 @@ export const stats = (db: D1Database) =>
 `,
     )
     .first()
+// Use the complete 30-day window, independently of the recent log page.
+export async function activity(db: D1Database) {
+  const { results } = await db
+    .prepare(
+      `
+    SELECT date(created_at, 'unixepoch') AS day, COUNT(*) AS sent
+    FROM sent_logs
+    WHERE status='sent' AND created_at >= unixepoch('now','start of day','-29 days')
+    GROUP BY day ORDER BY day
+  `,
+    )
+    .all<{ day: string; sent: number }>()
+  return results
+}
+
 export const logs = async (db: D1Database) =>
   (
     await db

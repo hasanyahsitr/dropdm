@@ -133,7 +133,9 @@ test('Quick Reply belongs to the recipient, sends once and honors opt-outs', asy
   await event(comment('8', '82'))
   await event(comment('99', '90'))
   await until(async () => (await api('dashboard')).logs[0].status === 'error')
-  assert.match((await api('dashboard')).logs[0].error, /Forbidden/)
+  const dashboard = await api('dashboard')
+  assert.match(dashboard.logs[0].error, /Forbidden/)
+  assert.deepEqual(dashboard.days, [{day: dashboard.today, sent: 2}])
   assert.equal(calls.length, 3)
 })
 

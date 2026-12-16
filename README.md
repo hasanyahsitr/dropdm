@@ -8,6 +8,12 @@ Turn Instagram comments into private replies. A self-hosted ManyChat alternative
 
 **Hosting can cost 0 TL** within the [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) and [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) quotas. Use the included workers.dev domain. Exceeding free limits can interrupt delivery. No VPS, PostgreSQL, Redis or AI subscription is required. Optional AI clients or APIs may cost extra.
 
+## Dashboard
+
+The panel starts in your device's light or dark theme. Use the sun or moon in the header to change it. Theme, language and desktop sidebar preferences stay in the current browser. Overview shows successful DMs for the last 7, 14 or 30 calendar days in UTC, including today. The last 24 hours card uses a rolling window. Message history shows local times.
+
+Search automations by name, keyword or media ID. The editor previews the opening DM and optional follow-up with a sample username. Previewing a message does not send it.
+
 ## Five-minute setup
 
 Allow about five minutes with your accounts and permissions ready. Meta onboarding, review and deployment times vary. You need GitHub, Cloudflare, Meta for Developers and an Instagram Business or Creator account.
