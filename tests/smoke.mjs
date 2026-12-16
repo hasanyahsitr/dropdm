@@ -2,6 +2,8 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac, createHash, randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import {
   start,
   calls,
@@ -17,6 +19,47 @@ import {
 } from './runtime.mjs'
 
 const mf = start()
+
+test('Inbox distinguishes STOP, missing and expired windows, filters and contact drafts', async () => {
+  const ui = runInNewContext(readFileSync('src/ui/app.client', 'utf8') + '\npanel()', {
+    document: { documentElement: { dataset: {} } },
+    location: { pathname: '/', origin: 'https://example.com' },
+    localStorage: { getItem: () => null },
+    matchMedia: () => ({ matches: false }),
+  })
+  const now = Math.floor(Date.now() / 1000)
+  const open = { user_id: '11', username: 'deniz.art', tags: 'FİYAT', last_in: now }
+  const paused = { user_id: '22', last_in: now, paused: 1 }
+  const stopped = { user_id: '33', last_in: now, stopped: 1 }
+  const expired = { user_id: '44', last_in: now - 86400 }
+  const fresh = { user_id: '55', last_in: 0 }
+  ui.inbox = [open, paused, stopped, expired, fresh]
+  ui.query = 'fiyat'
+  assert.equal(ui.people[0], open)
+  ui.query = ''
+  ui.inboxTime = now * 1000
+  ui.inboxFilter = 'open'
+  assert.deepEqual(ui.people, [open, paused])
+  ui.inboxFilter = 'stop'
+  assert.deepEqual(ui.people, [stopped])
+  for (const [p, reason] of [[fresh, /DM gönderdiğinde/], [expired, /24 saat/], [stopped, /STOP/]]) {
+    ui.person = p
+    assert.equal(ui.canSend, false)
+    assert.match(ui.replyStatus, reason)
+  }
+  const noon = new Date(2026, 0, 10, 12).getTime() / 1000
+  ui.api = async () => [noon - 86400, noon, noon].map(created_at => ({ created_at }))
+  ui.scrollThread = () => {}
+  await ui.openPerson(open)
+  assert.deepEqual(ui.messages.map(m => m.startsDay), [true, true, false])
+  ui.drafts['11'] = 'first reply'
+  await ui.openPerson(paused)
+  assert.equal(ui.drafts['22'], '')
+  await ui.openPerson(open)
+  assert.equal(ui.drafts['11'], 'first reply')
+  ui.inboxTime = (now + 86400) * 1000
+  assert.equal(ui.canSend, false)
+})
 after(() => mf.dispose())
 const base = 'https://dropdm.test'
 let cookie = '',
@@ -626,6 +669,10 @@ test('DM, story, mention, starter, referral, ads, live and fallback routing + pa
   assert.equal(await emit(dm('741', 'hey')), 'paused')
   await api('contacts/741', 'POST', { text: 'Manual reply' })
   assert.equal((await api('contacts/741')).at(-1).direction, 'manual')
+  const preview = (await api('contacts')).find((p) => p.user_id === '741')
+  assert.equal(preview.last_message, 'Manual reply')
+  assert.equal(preview.last_direction, 'manual')
+  assert.equal(preview.last_at, (await api('contacts/741')).at(-1).created_at)
   await emit(dm('741', 'STOP'))
   await api('contacts/741', 'POST', { text: 'No' }, 400)
   await api('sheets', 'POST', { url: 'https://wrong.example/exec', key: randomUUID(), offset: 0 }, 400)

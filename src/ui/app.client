@@ -51,7 +51,7 @@ function panel() {
         ['inbox', 'chat', this.t('Gelen kutusu', 'Inbox')],
         ['logs', 'history', this.t('Mesaj geçmişi', 'Message history')],
         ['setup', 'instagram', this.t('Instagram kurulumu', 'Instagram setup')],
-        ['services', 'grid', this.t('Ayarlar · Entegrasyonlar', 'Settings · Integrations')],
+        ['services', 'sliders', this.t('Ayarlar · Entegrasyonlar', 'Settings · Integrations')],
         ['system', 'lock', this.t('Sistem ve bakım', 'System health')],
         ['mcp', 'plug', this.t('AI’a bağla (MCP)', 'Connect AI (MCP)')],
       ]
@@ -180,6 +180,11 @@ function panel() {
         )
       if (!s.configured)
         return this.t('Adım 2’de Meta bilgilerini kaydet.', 'Save Meta credentials in step 2.')
+      if (!s.verified && this.state.previousWebhook)
+        return this.t(
+          'Başka bir webhook adresi doğrulanmış. Adım 3’teki URL ve doğrulama kodunu Meta’ya kaydet.',
+          'A different webhook URL was verified. Save the URL and verify token from step 3 in Meta.',
+        )
       if (!s.verified) return this.t('Adım 3’te bu adresi doğrula.', 'Verify this address in step 3.')
       const code = s.monitor?.status
       if (code === 'token')
@@ -266,6 +271,9 @@ function panel() {
         return
       return this.run(async () => {
         await this.api('contacts/' + id, 'DELETE', { confirm: id })
+        delete this.drafts[id]
+        this.person = null
+        this.viewing = false
         await this.loadPeople()
         await this.refresh()
       })
@@ -578,7 +586,14 @@ function panel() {
     person: null,
     messages: [],
     query: '',
-    compose: '',
+    inboxFilter: 'all',
+    drafts: {},
+    viewing: false,
+    mailWidth: 0,
+    profileChoice: null,
+    editingContact: false,
+    contactForm: {},
+    inboxTime: Date.now(),
     offset: 0,
     sheetUrl: '',
     sheetKey: '',
@@ -619,16 +634,75 @@ function panel() {
         encodeURIComponent(this.form.keywords)
       )
     },
+    get profileOpen() {
+      if (this.mailWidth < 690 && !this.viewing) return false
+      return !!this.person && (this.profileChoice ?? this.mailWidth >= 990)
+    },
     get people() {
-      return this.inbox.filter((p) =>
-        [p.username, p.tags, p.user_id, p.email, p.fields]
-          .join(' ')
-          .toLowerCase()
-          .includes(this.query.trim().toLowerCase()),
-      )
+      const normalize = (s) => s.toLowerCase().replace(/[ıİ]/g, 'i').replace(/\u0307/g, '')
+      const q = normalize(this.query.trim().replace(/^@/, ''))
+      return this.inbox.filter((p) => {
+        if (this.inboxFilter === 'open' && !this.replyAllowed(p)) return false
+        if (this.inboxFilter === 'paused' && (!p.paused || p.stopped)) return false
+        if (this.inboxFilter === 'stop' && !p.stopped) return false
+        return !q || normalize([p.username, p.tags, p.user_id, p.email, p.fields].join(' ')).includes(q)
+      })
+    },
+    initials(p) {
+      const parts = p.username.split(/[._]+/).filter(Boolean)
+      if (!parts.length) return p.user_id.slice(-2)
+      const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : parts[0].slice(0, 2)
+      return letters.toUpperCase()
+    },
+    contactName(p) {
+      return p.username ? '@' + p.username : p.user_id
+    },
+    snippet(p) {
+      if (p.stopped) return this.t('Mesajları durdurdu', 'Opted out')
+      const prefix = p.paused ? this.t('Duraklatıldı · ', 'Paused · ')
+        : p.last_direction === 'manual' ? this.t('Sen · ', 'You · ') : ''
+      return prefix + (p.last_message || p.tags || this.t('Henüz mesaj yok', 'No messages yet'))
+    },
+    contactTime(time) {
+      const date = new Date(time * 1000)
+      return date.toDateString() === new Date(this.inboxTime).toDateString()
+        ? this.clock(time)
+        : date.toLocaleDateString(this.lang, { day: 'numeric', month: 'short' })
+    },
+    clock(time) {
+      return new Date(time * 1000).toLocaleTimeString(this.lang, { hour: '2-digit', minute: '2-digit' })
+    },
+    dayLabel(time) {
+      const date = new Date(time * 1000)
+      const today = new Date(this.inboxTime)
+      if (date.toDateString() === today.toDateString()) return this.t('Bugün', 'Today')
+      today.setDate(today.getDate() - 1)
+      if (date.toDateString() === today.toDateString()) return this.t('Dün', 'Yesterday')
+      return date.toLocaleDateString(this.lang, { day: 'numeric', month: 'long', year: 'numeric' })
+    },
+    replyAllowed(p) {
+      return !p.stopped && p.last_in > this.inboxTime / 1000 - 86400
     },
     get canSend() {
-      return this.person && !this.person.stopped && this.person.last_in > Date.now() / 1000 - 86400
+      return !!this.person && this.replyAllowed(this.person)
+    },
+    get replyStatus() {
+      const p = this.person
+      if (!p) return ''
+      if (p.stopped) return this.t('Bu kişi STOP ile mesajları durdurdu.', 'This contact opted out with STOP.')
+      if (!p.last_in)
+        return this.t('Bu kişi DM gönderdiğinde yanıt verebilirsin.', 'You can reply once this contact sends a DM.')
+      if (!this.canSend)
+        return this.t('24 saat doldu. Yeni bir DM geldiğinde yanıt verebilirsin.', '24 hours elapsed. A new DM will reopen replies.')
+      const minutes = Math.ceil((p.last_in * 1000 + 86400000 - this.inboxTime) / 60000)
+      return this.t('Yanıt süresi · ', 'Reply window · ') +
+        (minutes >= 60 ? Math.floor(minutes / 60) + this.t(' sa ', 'h ') : '') +
+        (minutes % 60) + this.t(' dk kaldı', 'm left')
+    },
+    editContact() {
+      const { paused, tags, fields } = this.person
+      this.contactForm = { paused: !!paused, tags, fields }
+      this.editingContact = true
     },
     async loadPosts() {
       if (this.mediaBusy || !this.state.account) return
@@ -655,33 +729,54 @@ function panel() {
       })
     },
     async loadPeople(offset = 0) {
-      this.offset = offset
-      this.inbox = await this.api('contacts?offset=' + offset)
-      const person = this.inbox.find((p) => p.user_id === this.person?.user_id) || this.inbox[0]
-      if (person) await this.openPerson(person)
+      const rows = await this.api('contacts?offset=' + offset)
+      if (!rows.length && offset) return this.loadPeople(offset > this.offset ? this.offset : 0)
+      const person = rows.find((p) => p.user_id === this.person?.user_id) || rows[0]
+      if (person) await this.openPerson(person, false)
       else {
         this.person = null
+        this.viewing = false
         this.messages = []
       }
+      this.offset = offset
+      this.inbox = rows
     },
-    async openPerson(p) {
-      this.person = { ...p }
-      this.compose = ''
-      this.messages = await this.api('contacts/' + p.user_id)
+    async openPerson(p, view = true) {
+      const messages = await this.api('contacts/' + p.user_id)
+      if (this.person?.user_id !== p.user_id) this.editingContact = false
+      if (view) {
+        this.viewing = true
+        if (this.mailWidth < 990) this.profileChoice = false
+      }
+      this.inboxTime = Date.now()
+      this.drafts[p.user_id] ??= ''
+      this.person = p
+      this.messages = messages.map((message, i) => ({
+        ...message,
+        startsDay: !i || new Date(message.created_at * 1000).toDateString() !==
+          new Date(messages[i - 1].created_at * 1000).toDateString(),
+      }))
+      this.scrollThread()
+    },
+    scrollThread() {
       this.$nextTick(() => {
         if (this.$refs.thread) this.$refs.thread.scrollTop = this.$refs.thread.scrollHeight
       })
     },
     personAction(send = false) {
       return this.run(async () => {
-        const p = this.person
+        const id = this.person.user_id
+        this.inboxTime = Date.now()
+        if (send && (!this.canSend || !this.drafts[id].trim())) return
         await this.api(
-          'contacts/' + p.user_id,
+          'contacts/' + id,
           send ? 'POST' : 'PATCH',
-          send ? { text: this.compose } : { paused: !!p.paused, tags: p.tags, fields: p.fields },
+          send ? { text: this.drafts[id] } : this.contactForm,
         )
+        if (send) this.drafts[id] = ''
+        else this.editingContact = false
+        this.toast(send ? this.t('Yanıt gönderildi', 'Reply sent') : this.t('Kişi kaydedildi', 'Contact saved'))
         await this.loadPeople(this.offset)
-        this.toast(this.t('Tamamlandı', 'Done'))
       })
     },
     integrate(action) {
@@ -858,6 +953,11 @@ function panel() {
       if (!r.ok) {
         if (r.status === 401) {
           this.signed = false
+          this.drafts = {}
+          this.person = null
+          this.inbox = []
+          this.messages = []
+          this.editingContact = false
           this.key = ''
           this.$refs.editor?.close()
         }
@@ -865,7 +965,16 @@ function panel() {
       }
       return data
     },
+    watchMailbox(element) {
+      const mailbox = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width) this.mailWidth = entry.contentRect.width
+      })
+      mailbox.observe(element)
+    },
     async init() {
+      setInterval(() => {
+        if (this.tab === 'inbox' && this.signed) this.inboxTime = Date.now()
+      }, 10000)
       window.addEventListener('hashchange', () => {
         const target = location.hash.slice(1)
         if (this.signed && this.menu.some((row) => row[0] === target)) this.go(target)
@@ -903,6 +1012,13 @@ function panel() {
       }
     },
     nav(tab) {
+      if (tab === 'inbox') {
+        if (this.tab !== tab) {
+          this.viewing = false
+          this.profileChoice = null
+        }
+        this.scrollThread()
+      }
       this.tab = tab
       this.search = ''
       this.drawer = false
@@ -959,7 +1075,7 @@ function panel() {
     go(tab = 'home') {
       return this.run(async () => {
         if (['home', 'rules', 'logs'].includes(tab)) await this.refresh()
-        if (tab === 'system') await this.loadSystem()
+        if (tab === 'system' || tab === 'setup') await this.loadSystem()
         if (tab === 'services') await this.loadServices()
         if (tab === 'inbox') await this.loadPeople(this.tab === 'inbox' ? this.offset : 0)
         this.nav(tab)

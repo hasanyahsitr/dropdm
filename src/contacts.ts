@@ -62,8 +62,10 @@ export const contacts = async (db: D1Database, offset = 0) =>
     await db
       .prepare(
         `SELECT c.*,o.user_id IS NOT NULL AS stopped,
- (SELECT content FROM inbox WHERE user_id=c.user_id ORDER BY id DESC LIMIT 1) AS last_message
- FROM contacts c LEFT JOIN opt_outs o USING(user_id) ORDER BY updated DESC,c.user_id LIMIT 100 OFFSET ?`,
+ i.content AS last_message,i.created_at AS last_at,i.direction AS last_direction
+ FROM contacts c LEFT JOIN opt_outs o USING(user_id)
+ LEFT JOIN inbox i ON i.id=(SELECT id FROM inbox WHERE user_id=c.user_id ORDER BY id DESC LIMIT 1)
+ ORDER BY c.updated DESC,c.user_id LIMIT 100 OFFSET ?`,
       )
       .bind(offset)
       .all()
