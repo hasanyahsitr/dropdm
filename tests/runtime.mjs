@@ -29,7 +29,7 @@ export function start(measure = false) {
       outboundService: async (req) => {
         const url = new URL(req.url)
         if (url.href === 'https://raw.githubusercontent.com/hasanyahsitr/dropdm/main/package.json')
-          return Response.json({ version: '0.6.2' })
+          return Response.json({ version: '0.6.3' })
         if (url.href === 'https://test.cdninstagram.com/video.mp4') {
           if (req.headers.has('authorization')) return new Response(null, {status: 403})
           return new Response('0000ftypisom', { headers: { 'Content-Type': 'video/mp4', 'Content-Length': '12' } })
@@ -200,6 +200,11 @@ export function start(measure = false) {
         const profile = instagram
           ? '/v22.0/me?fields=id,username,account_type'
           : '/v22.0/123?fields=id,username'
+        external.graphCalls = (external.graphCalls || 0) + 1
+        if (external.metaFailure && url.pathname.endsWith(external.metaFailure.path)) {
+          const { code, message } = external.metaFailure
+          return Response.json({ error: { code, message } }, { status: 400 })
+        }
         if (url.pathname + url.search === profile && external.tokenFailed)
           return Response.json({ error: { code: 190, message: 'Expired' } }, { status: 400 })
         if (url.pathname + url.search === profile && req.method === 'GET')

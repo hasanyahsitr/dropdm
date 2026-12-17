@@ -2901,3 +2901,19 @@ summary {
 }
 .flow-drop .final-step { background: var(--tint); color: var(--accent) }
 dialog .feedback { margin: 0 16px; padding: 8px 12px }
+
+.preflight {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(12px, 3vw, 20px);
+  background: var(--base);
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.preflight .check { align-items: flex-start; font-weight: 500; }
+.preflight strong { color: var(--green); }
+.preflight summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.preflight details p { margin: 10px 0; }
+.preflight select { max-width: 100%; }

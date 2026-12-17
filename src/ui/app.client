@@ -171,6 +171,55 @@ function panel() {
         ['D1 · MB', Math.ceil((u.bytes || 0) / 10000) / 100, 500],
       ]
     },
+    readiness: [],
+    get prerequisites() {
+      return [
+        this.t('Instagram hesabım işletme veya içerik üreticisi hesabı.', 'I use an Instagram Business or Creator account.'),
+        this.t('Meta geliştirici panelini açabiliyorum ve istenen doğrulamaları tamamladım.', 'I can access the developer dashboard and have completed the requested checks.'),
+        this.t('Uygulamayı ve bağlı işletme varlıklarını yönetme yetkim var.', 'I can manage the app and its linked business assets.'),
+        this.t('Yorum ve mesaj izinlerini, dış hesaplar için yayın ve inceleme durumunu kontrol ettim.', 'I checked comment and messaging permissions, publication and review status for external accounts.'),
+      ]
+    },
+    advice(reason) {
+      const labels = {
+        subscription: ['Meta aboneliği onaylamadı. Uygulamadaki webhook alanlarını ve izinleri kontrol et.', 'Meta did not confirm the subscription. Check webhook fields and permissions.'],
+        blocked: ['Meta API erişimini engelledi. Geliştirici panelindeki doğrulama ve kısıtlama bildirimlerini incele. Erişim açılınca yeniden kontrol et.', 'Meta blocked API access. Check verification and restrictions in the developer dashboard. Check again after access is restored.'],
+        token: ['Anahtar geçersiz veya süresi dolmuş olabilir. Meta’da kontrol edip gerekirse 2. adımda yenile.', 'The token may be invalid or expired. Check it in Meta and replace it in step 2 if needed.'],
+        permission: ['Uygulama izinlerini, hesap rollerini ve bağlı Instagram hesabını kontrol et.', 'Check app permissions, account roles and the linked Instagram account.'],
+        account: ['Instagram hesap kimliği eşleşmiyor. Bağlı hesabı kontrol et.', 'The Instagram account ID does not match. Check the linked account.'],
+        limit: ['İstek sınırına ulaşıldı. Bir süre bekle ve kullanımını kontrol et.', 'Request limit reached. Wait and check usage.'],
+        parameter: ['Hesap kimliğini ve istenen API alanlarını kontrol et.', 'Check the account ID and requested API fields.'],
+        unreachable: ['Meta yanıtı doğrulanamadı. Bağlantıyı kontrol edip daha sonra tekrar dene.', 'Could not verify the Meta response. Check connectivity and retry later.'],
+      }
+      return labels[reason]?.[this.lang === 'tr' ? 0 : 1] || ''
+    },
+    launchStart: null,
+    launchRule: '',
+    received: false,
+    get launchRules() {
+      return this.dashboard.rules.filter(r => r.active && r.options.trigger === 'comment')
+    },
+    get observation() {
+      if (this.launchStart === null || !this.launchRule) return null
+      const fresh = this.dashboard.webhooks.filter(w => w.id > this.launchStart && w.signature === 'verified')
+      const events = fresh.flatMap(w => w.details).filter(d => d.event === 'comments')
+      return events.find(d => d.rule === Number(this.launchRule)) || events.find(d => !d.rule)
+    },
+    get accepted() {
+      const d = this.observation
+      return !!(d && d.rule === Number(this.launchRule) && d.result === 'sent' && d.log)
+    },
+    observe(reset) {
+      return this.run(async () => {
+        await this.refresh()
+        this.received = false
+        await this.loadSystem()
+        if (reset) {
+          this.launchStart = this.dashboard.webhooks[0]?.id || 0
+          this.launchRule = String(this.launchRules[0]?.id || '')
+        }
+      })
+    },
     get diagnosis() {
       const s = this.ops
       if (s.locked)
@@ -180,6 +229,10 @@ function panel() {
         )
       if (!s.configured)
         return this.t('Adım 2’de Meta bilgilerini kaydet.', 'Save Meta credentials in step 2.')
+      if (s.protected) return this.t(
+        'Koruma açık. Gönderimler bekliyor. Profil saatte bir kontrol edilir. Erişim dönünce yeni olaylar işlenir. Atlanan yorumlar tekrar gönderilmez.',
+        'Protection active. Sending is paused. Hourly profile checks resume processing of new events when access returns. Skipped comments are not replayed.',
+      ) + ' ' + this.advice(s.monitor?.status)
       if (!s.verified && this.state.previousWebhook)
         return this.t(
           'Başka bir webhook adresi doğrulanmış. Adım 3’teki URL ve doğrulama kodunu Meta’ya kaydet.',
@@ -187,24 +240,13 @@ function panel() {
         )
       if (!s.verified) return this.t('Adım 3’te bu adresi doğrula.', 'Verify this address in step 3.')
       const code = s.monitor?.status
-      if (code === 'token')
-        return this.t(
-          'Erişim anahtarını yenile ve Adım 2’ye dön.',
-          'Renew the token and return to step 2.',
-        )
-      if (code === 'account')
-        return this.t('Instagram hesap kimliğini kontrol et.', 'Check the Instagram account ID.')
-      if (code === 'unreachable')
-        return this.t(
-          'Meta profili okunamadı. İzinleri ve bağlantını kontrol et.',
-          'Cannot read the Meta profile. Check permissions and connectivity.',
-        )
+      if (this.result?.error) return this.advice(this.result.reason)
+      if (this.advice(code)) return this.advice(code)
       if (s.last?.signature === 'mismatch')
         return this.t(
           'Son imza uyuşmadı. App Secret ve uygulamayı kontrol et.',
           'Last signature mismatch. Check the app and App Secret.',
         )
-      if (this.result?.error) return this.result.error
       if (!s.good)
         return this.t(
           'İmzalı olay görülmedi. Abonelikleri kontrol edip başka hesaptan yorum yap.',
@@ -506,6 +548,7 @@ function panel() {
     dashboard: { insights: [], stats: {}, rules: [], logs: [], webhooks: [] },
     hookLabel(code) {
       const labels = {
+        protected: ['Koruma açık. Gönderim atlandı.', 'Protection active. Send skipped.'],
         invited: ['Takip daveti gönderildi', 'Follow invitation sent'],
         unknown: ['Takip bilgisi okunamadı', 'Follow status unavailable'],
         not_following: ['Takip etmiyor', 'Not following'],
@@ -570,6 +613,7 @@ function panel() {
         d.graph && 'graph.' + d.graph + '.com',
         d.metaStatus && 'Meta HTTP ' + d.metaStatus,
         d.code && this.t('Kod ', 'Code ') + d.code + (d.subcode ? '/' + d.subcode : ''),
+        d.result === 'send_error' && this.advice(d.reason),
         this.hookLabel(d.result),
       ]
         .filter(Boolean)
@@ -1329,11 +1373,14 @@ function panel() {
         this.creds.secret = this.creds.token = ''
         this.state = await this.api('state')
         this.result = null
+        this.launchStart = null
+        await this.loadSystem()
         this.step = secretOnly ? 4 : 3
       })
     },
     test() {
       return this.run(async () => {
+        this.launchStart = null
         this.result = await this.api('test', 'POST')
         await this.loadSystem()
         this.state = await this.api('state')

@@ -8,6 +8,14 @@
 
 Her kurulum bir profesyonel Instagram hesabını yönetir. [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) ve [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) kotaları içinde, ücretsiz workers.dev adresiyle **barındırma maliyeti 0 TL** olabilir. Kota dolunca gönderimler kesilebilir. VPS, PostgreSQL, Redis veya yapay zekâ aboneliği gerekmez. İsteğe bağlı yapay zekâ hizmetleri ücretli olabilir.
 
+## [v0.6.2 · Yayın öncesi kontrol](https://github.com/hasanyahsitr/dropdm/releases/tag/v0.6.2)
+
+1. **Kurulum → 1** bölümünde profesyonel hesap, geliştirici erişimi, roller ve izinleri kontrol et. SMS gelmezse Meta’nın sunduğu kayıtlı doğrulama yöntemlerini kullan.
+2. **Kurulum → 4** profil, webhook ve abonelik sonuçlarını ayırır. DM testi için etkin yorum kuralını seçip başka bir hesaptan yeni yorum yaz. Son 20 kayıttaki yeni imzalı olayı ve API sonucunu kontrol et. Teslimatı diğer hesabın gelen kutusunda veya isteklerinde kendin doğrula.
+3. **Sistem ve bakım** ekranında engeli incele. Açık API engeli, geçersiz anahtar veya profil izni sorunu gönderimleri durdurur. Kural durumları ve STOP kayıtları korunur. Saatlik veya elle profil kontrolü başarıyla sonuçlandığında yeni olaylar işlenir. Atlanan yorumlar tekrar gönderilmez. Telegram kesinti ve dönüş uyarıları isteğe bağlıdır.
+
+[Mevcut kurulumu güncelle](docs/UPGRADE.md) · [Meta kısıtlamaları](https://dropdm.aeonavis.io/#meta-access)
+
 ## Panel turu
 
 Bir atölye duyurusunu dört ekranda takip et. Görüntüler örnek verilerle hazırlandı. Büyütmek için bir görsele tıkla.

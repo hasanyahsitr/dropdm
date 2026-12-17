@@ -8,6 +8,14 @@
 
 Each deployment manages one professional Instagram account. **Hosting can cost 0 TL** within the [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) and [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) quotas. Use the included workers.dev domain. Exceeding free limits can interrupt delivery. No VPS, PostgreSQL, Redis or AI subscription is required. Optional AI clients or APIs may cost extra.
 
+## [v0.6.2 · Pre-launch checks](https://github.com/hasanyahsitr/dropdm/releases/tag/v0.6.2)
+
+1. **Setup → 1** covers professional accounts, developer verification, roles, permissions and alternative sign-in options when SMS fails.
+2. **Setup → 4** separates profile, webhook and subscription results. Start a DM test, pick an active rule and comment from another account. Check the latest 20 receipts for a fresh signed comment and matching API result. Confirm receipt manually in the second account’s inbox or requests.
+3. **System health** explains access issues. Explicit API blocks, invalid tokens and denied profile permissions pause sends. Rule states and opt-outs stay intact. A successful manual or hourly profile check resumes new events. Skipped comments are never replayed. Telegram outage and recovery alerts are optional.
+
+[Upgrade an existing deployment](docs/UPGRADE.md) · [Meta restrictions](https://dropdm.aeonavis.io/en/#meta-access)
+
 ## Dashboard tour
 
 Follow a workshop announcement across four screens. All screenshots use sample data. Click any image to enlarge it.

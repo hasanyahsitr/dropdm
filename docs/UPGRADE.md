@@ -1,6 +1,8 @@
-# DropDM v0.4.0
+# DropDM v0.6.2
 
 ## Türkçe
+
+0.6.1’den geçişte yeni tablo, gizli anahtar veya manuel SQL gerekmez. Aynı D1 ve Worker üzerinde devam et. Koruma durumu gerektiğinde mevcut settings tablosuna yazılır. Telegram uyarıları mevcut tercihine bağlıdır. Kurulum → 4. adımda gerçek teslimatı ayrıca doğrula.
 
 ### Mevcut kurulum
 
@@ -19,6 +21,8 @@
 - Otomatik temizlik kapalı başlar. Etkinleştirilirse son hareketi seçilen süreden eski ve duraklatılmamış profiller beş dakikada üçer kişilik gruplarla işlenir. Silme geçmişi ve izlenen bağlantıları da kaldırır. STOP kaydı kalır. Harici servisleri ve yedekleri ayrıca yönet.
 
 ## English
+
+Upgrading from 0.6.1 needs no new tables, secrets or manual SQL. Keep your Worker and D1 binding. Protection uses the existing settings table and respects your Telegram alert preference. Verify actual delivery separately in setup step 4.
 
 ### Existing installations
 

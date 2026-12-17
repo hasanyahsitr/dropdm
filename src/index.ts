@@ -4,7 +4,8 @@ import { type App, init, get, set, random, digest, equal, saveAccount, readAccou
 import { activity, field, Invalid, list, logs, numeric, save, stats, toggle } from './automations'
 import { testConnection, graph, media, describe } from './graph'
 import { contacts, editContact, manual, thread, sheets, insights, valid } from './contacts'
-import { configure, dispatcher, masked, readConfig, testService } from './integrations'
+import { dispatcher } from './dispatcher'
+import { configure, masked, readConfig, testService } from './integrations'
 import { runJobs } from './flows'
 import { listModels } from './models'
 import { reelDraft } from './reels'
@@ -116,8 +117,11 @@ app.get('/api/state', async (c) => {
   const account = await readAccount(c.env)
   const verified = await get(db, 'verified')
   const monitor = await get(db, 'monitor')
+  const protectedMode = !!(await get(db, 'access_pause'))
   return c.json({
-    attention: (await get(db, 'test_failed')) === '1' || (!!monitor && JSON.parse(monitor).status !== 'ok'),
+    protected: protectedMode,
+    attention: protectedMode || (await get(db, 'test_failed')) === '1' ||
+      (!!monitor && JSON.parse(monitor).status !== 'ok'),
     account: account?.account,
     verify: await get(db, 'verify_token'),
     webhook: hook(c),
@@ -447,7 +451,7 @@ async function tick(env: Env, minute: number) {
     return
   }
   const url = await get(env.DB, 'verified')
-  if (!url) return
+  if (!url || await get(env.DB, 'access_pause')) return
   const origin = new URL(url).origin
   await runJobs(env, origin)
   const db = env.DB

@@ -1,3 +1,4 @@
+import { classify, pause, report } from './access'
 import { get, set, type Account, type Env } from './storage'
 import type { Detail } from './webhook-log'
 type Media = {
@@ -24,6 +25,17 @@ export const describe = (error: unknown) =>
 const usesInstagramGraph = (auth: Account) => auth.token.startsWith('IGA')
 
 export async function graph(auth: Account, path: string, body?: unknown, trace?: Detail) {
+  if (await get(auth.env.DB, 'access_pause')) throw new MetaError('Meta · protection active')
+  return requestGraph(auth, path, body, trace)
+}
+
+async function requestGraph(
+  auth: Account,
+  path: string,
+  body?: unknown,
+  trace?: Detail,
+  profileCheck = false,
+) {
   if (trace) trace.graph = usesInstagramGraph(auth) ? 'instagram' : 'facebook'
   const base = usesInstagramGraph(auth)
     ? 'https://graph.instagram.com/v22.0'
@@ -53,6 +65,12 @@ export async function graph(auth: Account, path: string, body?: unknown, trace?:
       .replaceAll(auth.token, '***')
       .replaceAll(auth.secret, '***')
     const detail = ('Meta ' + (data.error?.code || res.status) + ' · ' + msg).slice(0, 300)
+    const code = data.error?.code || res.status
+    const reason = classify(code, msg)
+    // Permission errors may be specific to just one recipient or optional field.
+    if (trace) trace.reason = reason
+    if (!profileCheck && (reason === 'blocked' || reason === 'token'))
+      await pause(auth.env, reason, code)
     // Never replay an ambiguous POST (timeout, 5xx or missing message id).
     const delay = Number(res.headers.get('Retry-After') ?? 1)
     if (res.status === 429 && data.error && !data.message_id && delay >= 0 && delay <= 2)
@@ -61,38 +79,69 @@ export async function graph(auth: Account, path: string, body?: unknown, trace?:
   }
   return data
 }
-export async function testConnection(env: Env, auth: Account, url: string) {
-  const verified = (await get(env.DB, 'verified')) === url
-  let username,
-    type,
-    subscribed = false,
-    error
+export async function probe(auth: Account) {
+  const { env } = auth
+  const prior = await get(env.DB, 'access_pause')
+  const instagram = usesInstagramGraph(auth)
+  const trace: Detail = { event: 'entry', result: 'profile' }
   try {
-    const instagram = usesInstagramGraph(auth)
-    const profile = await graph(
+    // Only an explicit check or the hourly probe may bypass the protection.
+    const profile = await requestGraph(
       auth,
       instagram ? 'me?fields=id,username,account_type' : auth.account + '?fields=id,username',
+      undefined,
+      trace,
+      true,
     )
-    username = profile.username
-    type = profile.account_type
-    if (!username || !profile.id || (instagram && !type)) throw new MetaError('Profile incomplete')
+    if (!profile.username || !profile.id || (instagram && !profile.account_type))
+      throw new MetaError('Profile incomplete')
     if (String(profile.id) !== auth.account) throw new MetaError('Instagram Account ID mismatch')
-    if (verified) {
+    if (prior)
+      await env.DB.prepare("DELETE FROM settings WHERE key='access_pause' AND value=?")
+        .bind(prior)
+        .run()
+    if (await get(env.DB, 'access_pause')) throw new MetaError('Meta · protection active')
+    return { sample: await report(env, 'ok'), username: profile.username, type: profile.account_type }
+  } catch (e) {
+    const error = describe(e)
+    const code = trace.code || (trace.metaStatus && trace.metaStatus >= 400 ? trace.metaStatus : undefined)
+    const status = trace.reason || (error.includes('mismatch') ? 'account' : 'unreachable')
+    if (code && ['blocked','token','permission'].includes(status)) await pause(env, status, code, false)
+    return { sample: await report(env, status, code), error }
+  }
+}
+
+export async function testConnection(env: Env, auth: Account, url: string) {
+  const verified = (await get(env.DB, 'verified')) === url
+  const profile = await probe(auth)
+  const { username, type } = profile
+  let subscribed = false
+  let error = profile.error
+  const trace: Detail = { event: 'entry', result: 'subscription' }
+  try {
+    if (verified && username) {
       const result = await graph(
         auth,
         auth.account +
           '/subscribed_apps?subscribed_fields=' +
           ((await get(env.DB, 'subscriptions')) || 'comments,messages'),
         {},
+        trace,
       )
       subscribed = result.success === true
       if (subscribed) await set(env.DB, 'tested', username)
+      else error = 'Subscription not confirmed'
     }
   } catch (e) {
     error = describe(e)
   }
   if (verified) await set(env.DB, 'test_failed', subscribed && !error ? '0' : '1')
-  return { username, type, verified, subscribed, error, ok: verified && subscribed && !error }
+  const failure = error ? {
+    stage: username ? 'subscription' : 'profile',
+    reason: username ? trace.reason || 'subscription' : profile.sample.status,
+    code: username ? trace.code : profile.sample.code,
+  } : undefined
+  return { username, type, verified, subscribed, error, ok: verified && subscribed && !error, ...failure }
 }
 
 export async function recentMedia(auth: Account) {

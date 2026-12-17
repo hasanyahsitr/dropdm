@@ -42,6 +42,8 @@ for (const [path, lang] of [
     if (url.hash) assert.ok(read(target).includes('id="' + url.hash.slice(1) + '"'), ref)
   }
   if (!path.includes('privacy')) {
+    assert.ok(html.includes('id="meta-access"') && html.includes('API access blocked'))
+    assert.ok(html.includes(lang === 'tr' ? 'Yayın öncesi DM testi' : 'Pre-launch DM test'))
     for (const screen of ['editor', 'inbox', 'overview']) {
       assert.ok(html.includes('data-screen="' + screen + '"'))
       assert.ok(html.includes('id="view-' + screen + '"'))
@@ -81,4 +83,7 @@ for (const [path, lang] of [
 }
 assert.match(read('/_headers'), /default-src 'none'/)
 assert.doesNotMatch(read('/ui.js'), /\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket)\b/)
-console.log('Dört sayfa, yerel bağlantılar, kurulum merkezi ve kaynaklar doğrulandı.')
+assert.ok(statSync('dist/en/demo/reel-to-rule.mp4').size > 1000000)
+assert.ok(read('/en/demo/index.html').includes('reel-to-rule.mp4'))
+assert.match(read('/_headers'), /media-src 'self'/)
+console.log('Dört sayfa ve video demosu, yerel bağlantılar, kurulum merkezi ve kaynaklar doğrulandı.')

@@ -2,6 +2,7 @@ import type { Context } from 'hono'
 import type { App } from './storage'
 import { validToken } from './oauth'
 import { Invalid, numeric, list, logs, save, stats, toggle, triggers } from './automations'
+import { version } from './system'
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26']
 const string = { type: 'string' }
@@ -162,7 +163,7 @@ export async function mcp(c: Context<App>) {
           ? params.protocolVersion
           : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'dropdm', version: '0.6.1' },
+        serverInfo: { name: 'dropdm', version },
       })
     case 'ping':
       return result({})

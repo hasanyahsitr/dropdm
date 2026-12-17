@@ -64,7 +64,7 @@ export function landing(lang) {
   const word = t('rehber', 'guide')
   return `<div class="intro"><div class="wrap hero">
 <div class="pitch">
-<div class="eyebrow launch"><a href="#reels">v${version} ${i('arrow')}</a>${t('Reels’ten kural oluştur', 'Turn a Reel into a rule')}</div>
+<div class="eyebrow launch"><a href="#updates">v${version} ${i('arrow')}</a>${t('Yayın öncesi DM testi', 'Pre-launch DM test')}</div>
 <h1>${t('Yorumdan DM’e,', 'Comment to DM,')}<br><em>${t('tam otomatik.', 'on autopilot.')}</em></h1>
 <p>${t(
   'Instagram DM otomasyonlarını kendi Cloudflare hesabında ücretsiz kotalarla 0 TL’ye çalıştır. Akışlarını <a href="#mcp">ChatGPT, Claude, Gemini CLI, Grok Build, Cursor veya Antigravity</a> ile yönet. <a href="#integrations">n8n, Make veya Zapier</a> ile müşteri taleplerini ekibine ilet.',
@@ -131,6 +131,12 @@ ${capacity(t, ext)}
 <h2>${t('Panelde <em>neler yeni?</em>', 'What’s new <em>in the dashboard?</em>')}</h2>
 <div class="steps">
 ${[
+  [t('Paylaşmadan önce DM’i doğrula','Verify a DM before launch'),
+   t('Kurulum → 4. adımda testi başlat. Etkin yorum kuralını seç ve başka bir hesaptan anahtar kelimeyle yorum yaz. Son 20 kayıtta yeni imzalı yorumu ve aynı kuralın gönderim sonucunu kontrol et. Meta’nın kabul ettiği mesajı diğer hesabın gelen kutusunda veya isteklerinde gördüğünde teslimatı işaretle.',
+     'Start the test in setup step 4. Select an active rule, then comment with its keyword from another account. Check the latest 20 receipts for a new signed comment and the matching API result. Confirm delivery only after finding the DM in the other account’s inbox or requests.')],
+  [t('Erişim kesilirse ne olur?', 'What if access is interrupted?'),
+   t('Meta açıkça erişimi engellerse, anahtarı reddederse veya profili okumaya izin vermezse DropDM yeni gönderimleri durdurur. Kuralların durumu ve STOP tercihleri korunur. Saatlik veya elle yapılan profil kontrolü başarılı olunca yeni olaylar işlenir. Atlanan yorumlar yeniden oynatılmaz. Entegrasyonlar → Telegram’dan kesinti ve geri dönüş bildirimlerini açabilirsin.',
+     'DropDM pauses sends if Meta explicitly blocks API access, rejects the token or denies profile access. Rule states and STOP preferences are preserved. New events resume after a successful hourly or manual profile check. Skipped comments are not replayed. Turn on outage and recovery alerts under Integrations → Telegram.')],
   [t('Reels’ten kural oluşturma','Create a rule from a Reel'),
    t('Otomasyonlar → Yöntem seç bölümünde panelden API kullan veya mevcut asistanını MCP ile bağla. <a href="#reels">İki kullanım yolunu incele →</a>',
      'In Automations → Choose method, use the API in your dashboard or connect your own assistant via MCP. <a href="#reels">Explore both options →</a>')],
@@ -274,8 +280,8 @@ function guide(lang) {
     [
       t('İlk otomasyonunu dene', 'Test your first flow'),
       t(
-        'Otomasyonlar → TESTDM hazır akışını aç. Bir gönderi seç. Anahtar kelime ve açılış DM’ini yazıp kuralı etkinleştir. İzinli ikinci bir hesaptan yeni yorum yaz. Mesaj isteklerine ve DropDM’de Mesaj geçmişi bölümüne bak. İmza hatasında doğru Meta uygulamasının App Secret değerini kontrol et. Worker adresini değiştirdiysen yeni /webhook adresini Meta’da tekrar doğrula.',
-        'In Automations, open the TESTDM template and choose a post, keyword and opening DM, then activate the rule. Leave a new comment from an eligible second account. Check message requests and DropDM’s Message history. For a signature mismatch, verify the App Secret of the sending Meta app. If your Worker URL changed, verify the new /webhook address in Meta.',
+        'Otomasyonlar → TESTDM hazır akışını aç. Bir gönderi seç. Anahtar kelime ve açılış DM’ini yazıp kuralı etkinleştir. Kurulum → 4. adım → Yayın öncesi DM testi bölümünde testi başlat ve kuralı seç. İzinli ikinci bir hesaptan yeni yorum yaz. Yeni yorumları kontrol et. Mesaj isteklerine ve DropDM’de Mesaj geçmişi bölümüne bak. İmza hatasında doğru Meta uygulamasının App Secret değerini kontrol et. Worker adresini değiştirdiysen yeni /webhook adresini Meta’da tekrar doğrula.',
+        'In Automations, open the TESTDM template and choose a post, keyword and opening DM, then activate the rule. Start the pre-launch DM test in step 4 and select your rule. Leave a new comment from an eligible second account and check for new comments. Check message requests and DropDM’s Message history. For a signature mismatch, verify the App Secret of the sending Meta app. If your Worker URL changed, verify the new /webhook address in Meta.',
       ),
       ext(repo + '/blob/main/SETUP_WITH_AI.md', t('Yapay zekâ ile kurulum', 'Setup with AI') + i('up')),
     ],
@@ -287,6 +293,15 @@ function guide(lang) {
   )
   return `<section class="wrap section" id="setup"><div class="eyebrow">${t('Kurulum merkezi', 'Setup center')}</div>
 <h2>${t('Nasıl kurmak istersin?', 'How would you like to start?')}</h2>
+<aside class="quick" id="meta-access">
+<h3>${t('Başlamadan önce Meta erişimini kontrol et','Check Meta access before you start')}</h3>
+<p>${t('Profesyonel Instagram hesabını, geliştirici erişimini, işletme rollerini ve mesaj izinlerini kontrol et. Meta ek doğrulama veya uygulama incelemesi isteyebilir. Hesaba ya da uygulamaya getirilen kısıtlamalar DM gönderimini kesebilir. DropDM bu kısıtlamaları kaldıramaz veya açılma süresini garanti edemez.',
+'Check your professional Instagram account, developer access, business roles and messaging permissions. Meta may require additional verification or app review. Restrictions on an account or app can interrupt sends. DropDM cannot remove them or promise a recovery time.')}</p>
+<p>${t('<b>SMS gelmiyorsa</b> numaranı doğrula. Meta sunuyorsa önceden kurduğun doğrulama uygulamasını veya yedek kodlarını kullan. Kodunu kimseyle paylaşma.',
+'<b>Missing SMS?</b> Check your number. If Meta offers the option, use your existing authenticator app or backup codes. Keep codes private.')}</p>
+<p>${t('<b>Meta 200</b> farklı izin sorunlarını gösterebilir. “API access blocked” mesajını görürsen Meta bildirimlerini incele. Webhook doğrulanmış olsa bile profil erişimi ve DM teslimatı ayrıca kontrol edilir.',
+'<b>Meta 200</b> can indicate different permission issues. If you see “API access blocked”, check Meta notices. Webhook verification, profile access and message receipt are separate checks.')}</p>
+</aside>
 <div class="options" role="tablist" aria-label="${t('Kurulum yolları', 'Setup options')}">${[
     [
       'self',

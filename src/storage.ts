@@ -2,7 +2,8 @@ import schema from '../schema.sql'
 
 export type Env = { DB: D1Database; ADMIN_PASSWORD: string }
 export type App = { Bindings: Env }
-export type Account = { token: string; secret: string; account: string }
+type Credentials = { token: string; secret: string; account: string }
+export type Account = Credentials & { readonly env: Env }
 
 const bytes = new TextEncoder()
 export const random = () => crypto.randomUUID().replaceAll('-', '')
@@ -82,8 +83,8 @@ export async function seal(env: Env, context: string, account: unknown) {
   )
   return btoa(String.fromCharCode(...iv, ...new Uint8Array(sealed)))
 }
-export async function saveAccount(env: Env, account: Account) {
-  const value = await seal(env, legacy, account)
+export async function saveAccount(env: Env, { token, secret, account }: Credentials) {
+  const value = await seal(env, legacy, { token, secret, account })
   await env.DB.batch([
     env.DB.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES ('account',?)").bind(value),
     env.DB.prepare("DELETE FROM settings WHERE key IN ('tested','test_failed','monitor')"),
@@ -93,7 +94,8 @@ export async function readAccount(env: Env): Promise<Account | null> {
   const value = await get(env.DB, 'account')
   if (!value) return null
   try {
-    return await unseal<Account>(env, legacy, value)
+    const account = await unseal<Credentials>(env, legacy, value)
+    return Object.defineProperty(account, 'env', { value: env }) as Account
   } catch {
     return null
   }

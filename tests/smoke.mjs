@@ -984,7 +984,7 @@ test('v0.4 health, read-only profile probe, quota alert, token alarm and release
     alerts: true,
   })
   const health = await api('system')
-  assert.equal(health.version, '0.6.1')
+  assert.equal(health.version, '0.6.2')
   assert.ok(health.usage.writes > 0)
   assert.equal(health.retention, 0)
   assert.equal((await api('system/version')).newer, true)
@@ -1347,4 +1347,86 @@ test('v0.5 UI hides filtered chats, sends only edits, and duplicates paused with
   assert.equal(ui.form.id,undefined)
   ui.form.options.trigger = 'story'
   assert.equal(rule.options.trigger,'dm')
+})
+
+test('v0.6.2 profile block pauses Graph, keeps STOP and rules, alerts once and recovers', async () => {
+  await api('account', 'POST', { account: '123', secret, token: facebookToken })
+  await api('services','PUT',{kind:'telegram',enabled:true,chat:'-123',filters:'',emails:false,alerts:true,token:'123456789:'+randomUUID()})
+  await api('system/check', 'POST', {})
+  const snapshot = async () => (await db.prepare('SELECT * FROM automations ORDER BY id').all()).results
+  const rules = await snapshot()
+  const before = external.telegram.length
+  external.metaFailure = { path:'/123', code:200, message:'API access blocked.' }
+  try {
+    const failed = await api('test', 'POST', {})
+    assert.equal(failed.reason,'blocked')
+    assert.equal(failed.stage,'profile')
+    assert.equal(failed.verified,true)
+    assert.equal(failed.code,200)
+    assert.equal((await api('system')).protected,true)
+    await api('system/check', 'POST', {})
+    const n = external.graphCalls
+    assert.equal(await emit(comment('601020','601021')), 'protected')
+    assert.equal(await emit(dm('601022','hi')), 'protected')
+    assert.equal(await emit(dm('601023','STOP')), 'stop')
+    assert.ok(await db.prepare("SELECT 1 FROM opt_outs WHERE user_id='601023'").first())
+    await api('media','GET',undefined,502)
+    assert.equal(external.graphCalls,n)
+    assert.equal(external.telegram.length,before+1)
+  } finally { delete external.metaFailure }
+  assert.equal((await api('system/check','POST',{})).status,'ok')
+  assert.equal((await api('system')).protected,false)
+  assert.equal((await api('test','POST',{})).ok,true)
+  assert.equal(external.telegram.length,before+2)
+  assert.match(external.telegram.at(-1).text,/erişim geri geldi/)
+  assert.deepEqual(await snapshot(),rules)
+  assert.equal((await api('media')).posts.length,10)
+})
+
+test('v0.6.2 scoped permissions and throttling do not pause all sends, explicit blocks do', async () => {
+  try {
+    external.metaFailure = {path:'/subscribed_apps',code:200,message:'Insufficient scope'}
+    const subscription = await api('test','POST',{})
+    assert.equal(subscription.stage,'subscription')
+    assert.equal(subscription.reason,'permission')
+    assert.equal((await api('system')).protected,false)
+    external.metaFailure = {path:'/123',code:4,message:'Limited'}
+    assert.equal((await api('system/check','POST',{})).status,'limit')
+    assert.equal((await api('system')).protected,false)
+    external.metaFailure = {path:'/media',code:200,message:'API access blocked.'}
+    await api('media','GET',undefined,502)
+    assert.equal((await api('system')).protected,true)
+    external.metaFailure = {path:'/123',code:10,message:'Permission denied'}
+    assert.equal((await api('system/check','POST',{})).status,'permission')
+    assert.equal((await api('system')).protected,true)
+  } finally { delete external.metaFailure }
+  assert.equal((await api('test','POST',{})).ok,true)
+})
+
+test('v0.6.2 pre-launch check only accepts a new signed comment for the chosen rule', async () => {
+  const ui = runInNewContext(readFileSync('src/ui/app.client','utf8')+'\npanel()',{
+    document:{documentElement:{dataset:{}}},location:{pathname:'/',origin:base},
+    localStorage:{getItem:()=>null},matchMedia:()=>({matches:false})
+  })
+  const rule = await create({trigger:'comment'},{keywords:'ready062',media_id:'620001'})
+  ui.run = f => f()
+  ui.api = api
+  await ui.observe(true)
+  ui.launchRule = String(rule.id)
+  assert.equal(ui.accepted,false)
+  assert.equal(await event(comment('620002','620003','ready062','620001'),'bad'),403)
+  await ui.observe(false)
+  assert.equal(ui.accepted,false)
+  assert.equal(await emit(comment('620004','620005','ready062','620001')),'sent')
+  await ui.observe(false)
+  assert.equal(ui.accepted,true)
+  assert.equal(ui.received,false)
+  ui.launchRule = '999999'
+  assert.equal(ui.accepted,false)
+  await ui.observe(true)
+  ui.launchRule = String(rule.id)
+  assert.equal(ui.accepted,false)
+  assert.match(ui.advice('blocked'),/engelledi/)
+  ui.lang = 'en'
+  assert.match(ui.advice('blocked'),/blocked/)
 })

@@ -1,10 +1,10 @@
-import { type Account, type Env, readAccount, random } from './storage'
+import { type Account, type Env, get, readAccount, random } from './storage'
 import { type Rule, type Options } from './automations'
 import { blocked, now, remember, touch } from './contacts'
 import { describe, graph, transmit } from './graph'
 import type { Detail } from './webhook-log'
 
-import type { Dispatcher } from './integrations'
+import type { Dispatcher } from './dispatcher'
 export type Session = { services?: Dispatcher; db: D1Database; auth: Account; origin: string }
 type Log = {
   id: number
@@ -354,6 +354,7 @@ export async function runJobs(env: Env, origin: string) {
   const auth = await readAccount(env)
   if (!auth) return
   for (const job of jobs.results) {
+    if (await get(db, 'access_pause')) return
     const claimed = await db
       .prepare(
         "UPDATE journeys SET due=NULL,stage='processing' WHERE opening=? AND due<=unixepoch() AND stage=? RETURNING opening",

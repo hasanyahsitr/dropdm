@@ -1,24 +1,11 @@
 import { get, readAccount, set, unseal, seal, type Env } from './storage'
 import { Invalid, prepareRule } from './automations'
-import { graph } from './graph'
+import { probe } from './graph'
 import { valid, now } from './contacts'
-import { readConfig, telegram } from './integrations'
+import { usage } from './access'
 
-export const version = '0.6.1'
+export const version = '0.6.2'
 export const periods = [0, 30, 90, 180, 365]
-
-export async function usage(db: D1Database) {
-  return (
-    (await db
-      .prepare("SELECT * FROM daily_usage WHERE day=date('now')")
-      .first<{ requests: number; reads: number; writes: number; bytes: number }>()) ?? {
-      requests: 0,
-      reads: 0,
-      writes: 0,
-      bytes: 0,
-    }
-  )
-}
 
 export async function health(env: Env, callback: string) {
   const db = env.DB
@@ -45,6 +32,7 @@ export async function health(env: Env, callback: string) {
     ])
   return {
     version,
+    protected: !!(await get(db, 'access_pause')),
     usage: status,
     verified: verified === callback,
     monitor: snapshot ? JSON.parse(snapshot) : null,
@@ -62,42 +50,9 @@ export async function health(env: Env, callback: string) {
 export async function monitor(env: Env) {
   const db = env.DB
   const auth = await readAccount(env)
-  let status = auth ? 'unknown' : (await get(db, 'account')) ? 'locked' : 'missing'
-  if (auth) {
-    try {
-      const profile = await graph(
-        auth,
-        auth.token.startsWith('IGA')
-          ? 'me?fields=id,username,account_type'
-          : auth.account + '?fields=id,username',
-      )
-      status = String(profile.id) === auth.account && profile.username ? 'ok' : 'account'
-    } catch (error) {
-      status =
-        error instanceof Error && /^Meta (190|102|401) /.test(error.message) ? 'token' : 'unreachable'
-    }
-  }
-  const sample = { status, time: now() }
+  if (auth) return (await probe(auth)).sample
+  const sample = { status: (await get(db, 'account')) ? 'locked' : 'missing', time: now() }
   await set(db, 'monitor', JSON.stringify(sample))
-  if (status === 'missing' || status === 'locked') return sample
-  const t = (await readConfig(env)).telegram
-  if (!t.enabled || !t.alerts) return sample
-  const u = await usage(db)
-  const warning = u.requests >= 80000 || u.writes >= 80000 || u.reads >= 4000000 || u.bytes >= 400000000
-  const code = status !== 'ok' ? status : warning ? 'quota' : 'ok'
-  const old = await get(db, 'alarm')
-  if (old !== code) {
-    if (code !== 'ok' || old) {
-      const message =
-        code === 'ok'
-          ? 'Bağlantı ve kullanım normal / Back to normal'
-          : code === 'quota'
-            ? 'Yerel kota göstergesi %80 üzerinde / Usage at or above 80%'
-            : 'Meta bağlantısını kontrol et / Check Meta connection · ' + code
-      await telegram(t, 'DropDM · ' + message)
-    }
-    await set(db, 'alarm', code)
-  }
   return sample
 }
 

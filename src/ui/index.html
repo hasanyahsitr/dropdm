@@ -424,7 +424,7 @@
                   ><b x-text="state.tested?'@'+state.tested:'Instagram'"></b
                   ><small
                     :class="{online:state.tested&&!state.attention}"
-                    x-text="state.tested&&state.attention?t('Kontrol et','Check setup'):state.tested?t('Bağlı','Connected'):t('Kurulum bekliyor','Setup pending')"
+                    x-text="state.protected?t('Koruma açık','Protection active'):state.tested&&state.attention?t('Kontrol et','Check setup'):state.tested?t('Bağlı','Connected'):t('Kurulum bekliyor','Setup pending')"
                   ></small></span
                 ><svg class="ic" aria-hidden="true"><use href="#i-chevron"></use></svg>
               </button>
@@ -1112,6 +1112,20 @@
                   <small x-text="t('Adım ','Step ')+step+' / 4'"></small>
                 </div>
                 <div class="stack" x-show="step===1">
+                  <div class="preflight">
+                    <div class="row"><h2 x-text="t('Kurulum öncesi kontrol','Before setup')"></h2>
+                      <strong x-text="readiness.length+' / '+prerequisites.length"></strong>
+                    </div>
+                    <small x-text="t('Kendin işaretle. Eksik adımları Meta’da tamamlayabilirsin.','Check these yourself. Complete any missing steps in Meta.')"></small>
+                    <template x-for="(item,n) in prerequisites" :key="n">
+                      <label class="check"><input type="checkbox" :value="String(n)" x-model="readiness"><span x-text="item"></span></label>
+                    </template>
+                    <details>
+                      <summary x-text="t('SMS kodu gelmiyor mu?', 'No SMS code?')"></summary>
+                      <p x-text="t('Numaranı ve ülke kodunu kontrol et. Tekrar tekrar kod isteme. Meta sunuyorsa Başka bir yol dene ile önceden kurduğun doğrulama uygulamasını, yedek kodu veya tanınan cihazı kullan. Kodları kimseyle paylaşma.','Check your number and country code. Avoid repeated requests. If Meta offers Try another way, use an existing authenticator app, backup code or recognized device. Never share codes.')"></p>
+                      <a href="https://www.facebook.com/login/identify/" target="_blank" rel="noopener" x-text="t('Facebook hesap kurtarma','Facebook account recovery')"></a>
+                    </details>
+                  </div>
                   <h2 x-text="t('Meta uygulamanı oluştur','Create your Meta app')"></h2>
                   <ol>
                     <li
@@ -1256,7 +1270,7 @@
                   <p
                     x-text="t('Hesap, erişim anahtarına göre Instagram veya Facebook üzerinden kontrol edilir. Webhook doğrulandıysa comments ve messages abonelikleri etkinleşir.','Checks your account through Instagram or Facebook based on your token and enables comments and messages for the verified webhook.')"
                   ></p>
-                  <p class="hint" x-text="diagnosis"></p>
+                  <p class="hint" x-show="!result?.error || ops.protected" x-text="diagnosis"></p>
                   <button class="primary" :disabled="busy" @click="test()">
                     <svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg
                     ><span
@@ -1272,11 +1286,31 @@
                         x-text="'Webhook · '+(result.verified?t('Doğrulandı','Verified'):t('Doğrulanmadı','Unverified'))"
                       ></div>
                       <div
-                        x-text="t('Abonelikler','Subscriptions')+' · '+(result.subscribed?t('Etkin','Enabled'):!result.verified?t('Webhook doğrulaması bekleniyor','Awaiting webhook verification'):t('Kontrol et','Check setup'))"
+                        x-text="t('Abonelikler','Subscriptions')+' · '+(result.subscribed?t('Etkin','Enabled'):result.stage==='profile'?t('Profil okunamadı, kontrol edilmedi','Not checked because the profile was unavailable'):!result.verified?t('Webhook doğrulaması bekleniyor','Awaiting webhook verification'):t('Kontrol et','Check setup'))"
                       ></div>
                       <button x-show="!result.verified" class="link" @click="step=3" x-text="t('Webhook ayarlarına dön','Return to webhook settings')"></button>
-                      <span x-text="result.error"></span></div
+                      <span x-show="result.error" x-text="(result.stage==='subscription'?t('Abonelik','Subscription'):t('Profil','Profile'))+' · '+(result.code?'Meta '+result.code+' · ':'')+advice(result.reason)"></span></div
                   ></template>
+                  <button x-show="ops.protected" :disabled="busy" @click="checkSystem()" x-text="t('Yalnızca profil erişimini kontrol et','Check profile access only')"></button>
+                  <div class="preflight" x-show="state.account">
+                    <h2 x-text="t('Yayın öncesi DM testi','Pre-launch DM test')"></h2>
+                    <p x-text="t('Testi başlat, etkin kuralı seç ve başka bir hesaptan hedef gönderiye yeni bir yorum yaz. Kural gerçek DM gönderebilir. Bu ekran yalnızca son 20 webhook kaydını okur.', 'Start the test, select an active rule and post a new comment on the target post from another account. Your rule may send a real DM. This view only reads the latest 20 webhook receipts.')"></p>
+                    <button :disabled="busy" @click="observe(true)" x-text="launchStart===null?t('Testi başlat','Start test'):t('Yeniden başlat','Restart test')"></button>
+                    <template x-if="launchStart!==null">
+                      <div class="stack">
+                        <p x-show="!launchRules.length" x-text="t('Etkin yorum kuralı bulunamadı. Otomasyonlar bölümünden bir kural seç.','No active comment rule. Choose one under Automations.')"></p>
+                        <label x-show="launchRules.length"><span x-text="t('Yorum kuralı','Comment rule')"></span>
+                          <select x-model="launchRule" @change="received=false">
+                            <template x-for="rule in launchRules" :key="rule.id"><option :value="String(rule.id)" x-text="rule.name+' · '+(rule.keywords||t('Her yorum','Any comment'))"></option></template>
+                          </select>
+                        </label>
+                        <button class="primary" :disabled="busy" @click="observe(false)" x-text="t('Yeni yorumları kontrol et','Check new comments')"></button>
+                        <p role="status" x-text="observation?eventInfo(observation):t('Seçilen kural için yeni imzalı yorum bekleniyor.','Waiting for a new signed comment for the selected rule.')"></p>
+                        <label class="check" x-show="accepted"><input type="checkbox" x-model="received"><span x-text="t('Test DM’ini diğer hesabın gelen kutusunda veya isteklerinde gördüm.','I saw the test DM in the other account’s inbox or requests.')"></span></label>
+                        <strong x-show="accepted && received" x-text="t('Teslimatı elle doğruladın.','You confirmed receipt manually.')"></strong>
+                      </div>
+                    </template>
+                  </div>
                   <div class="hint">
                     <b>Conversation Routing</b><br /><span
                       x-text="t('ManyChat’ten geçiyorsan Meta Business Suite’te mesaj yönlendirmesini kontrol et. Bu uygulamayı varsayılan yap ve çakışan akışları kapat.','Moving from ManyChat? Check routing in Meta Business Suite. Set this app as default and disable conflicting flows.')"
@@ -1298,7 +1332,7 @@
               <article class="panel stack">
                 <div class="row"><h2 x-text="t('Sistem sağlığı','System health')"></h2><small x-text="'DropDM v'+(ops.version||'…')"></small></div>
                 <p class="hint" x-text="diagnosis"></p>
-                <div class="row"><span>Meta</span><strong x-text="ops.monitor ? stamp(ops.monitor.time)+' · '+ops.monitor.status : '—'"></strong></div>
+                <div class="row"><span>Meta</span><strong x-text="ops.monitor ? stamp(ops.monitor.time)+' · '+ops.monitor.status+(ops.monitor.code?' · '+ops.monitor.code:'') : '—'"></strong></div>
                 <div class="row"><span x-text="t('Son imzalı olay','Last signed event')"></span><strong x-text="ops.good ? stamp(ops.good) : '—'"></strong></div>
                 <div class="row"><span x-text="t('Bekleyen işler','Scheduled jobs')"></span><strong x-text="ops.jobs.queued||0"></strong></div>
                 <p x-show="ops.jobs.oldest && ops.jobs.oldest < Date.now()/1000-300" x-text="t('Beş dakikadan uzun süredir bekleyen iş var. Zamanlayıcıyı kontrol et.','Jobs are overdue by five minutes. Check your cron trigger.')"></p>
@@ -1433,7 +1467,7 @@
                 /></label>
                 <label>Chat ID<input x-model="services.telegram.chat" /></label>
                 <label class="check"><input type="checkbox" x-model="services.telegram.alerts">
-                  <span x-text="t('Meta bağlantı sorunu ve %80 kota uyarısı','Meta connectivity and 80% quota alerts')"></span>
+                  <span x-text="t('Meta erişimi kesildiğinde, geri geldiğinde ve kota %80’e ulaştığında bildir','Notify on Meta access loss, recovery and 80% usage')"></span>
                 </label>
                 <label class="check"
                   ><input type="checkbox" x-model="services.telegram.emails" /><span

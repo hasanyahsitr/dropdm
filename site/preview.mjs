@@ -10,6 +10,7 @@ const types = {
   '.xml': 'application/xml; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain',
@@ -20,7 +21,7 @@ createServer((req, res) => {
   let { pathname: p } = new URL(req.url, 'http://localhost')
   if (!/^\/[a-zA-Z0-9._/-]*$/.test(p) || p.includes('..') || p.endsWith('_headers'))
     return res.writeHead(404).end()
-  if (['/en', '/privacy', '/en/privacy'].includes(p))
+  if (['/en', '/privacy', '/en/privacy', '/en/demo'].includes(p))
     return res.writeHead(302, { Location: p + '/' }).end()
   if (p.endsWith('/')) p += 'index.html'
   try {

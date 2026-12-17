@@ -1,9 +1,9 @@
-import { type Account, hmac, equal, readAccount, digest, random } from './storage'
+import { type Account, get, hmac, equal, readAccount, digest, random } from './storage'
 import { record, finish, type Detail, type Receipt } from './webhook-log'
 import { matches, normalize, list, type Rule } from './automations'
 import { valid, blocked, remember, touch, now } from './contacts'
 import { type Session, startFlow, continueFlow } from './flows'
-import { dispatcher } from './integrations'
+import { dispatcher } from './dispatcher'
 import { fallback } from './ai'
 import { media } from './graph'
 import type { Context } from 'hono'
@@ -63,6 +63,7 @@ export async function bindNext(ctx: Session, rules: Rule[]) {
 }
 
 async function comment(ctx: Session, v: Value, live: boolean, trace: Detail) {
+  if (await get(ctx.db, 'access_pause')) return 'protected'
   const user = v.from?.id
   const key = valid(v.comment_id) ? 'comment_id' : 'id'
   const commentId = v[key]
@@ -143,6 +144,7 @@ async function reply(ctx: Session, e: Event, trace: Detail) {
   const fresh = await remember(db, user, 'in', content, typeof mid === 'string' ? mid : undefined)
   if (!fresh) return 'duplicate'
   if (status) return status
+  if (await get(db, 'access_pause')) return 'protected'
   if (instant <= now() - 86400) return 'expired'
   const payload = msg?.quick_reply?.payload || post?.payload
   if (typeof payload === 'string' && payload.startsWith('odm_'))
