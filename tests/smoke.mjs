@@ -9,6 +9,7 @@ import {
   calls,
   publicCalls,
   external,
+  reel,
   catalogs,
   exported,
   following,
@@ -983,7 +984,7 @@ test('v0.4 health, read-only profile probe, quota alert, token alarm and release
     alerts: true,
   })
   const health = await api('system')
-  assert.equal(health.version, '0.5.0')
+  assert.equal(health.version, '0.6.0')
   assert.ok(health.usage.writes > 0)
   assert.equal(health.retention, 0)
   assert.equal((await api('system/version')).newer, true)
@@ -1095,6 +1096,93 @@ test('Catalog lookup keeps saved keys scoped and never reflects error details', 
   })
   assert.equal((await api('services')).ai.key, '')
   assert.equal((await api('services')).ai.model, 'gpt-4.1-mini')
+})
+
+test('Reels review requires an HTTPS link for promises, targets a specific or next post and opens paused', () => {
+  const ui = runInNewContext(readFileSync('src/ui/app.client', 'utf8') + '\npanel()', {
+    document: { documentElement: { dataset: {} } },
+    location: { pathname: '/', origin: 'https://example.com' },
+    localStorage: { getItem: () => null }, matchMedia: () => ({ matches: false }), URL,
+  })
+  let opened = 0
+  ui.$refs = { reelModal: { close() {} }, editor: { showModal() { opened++ } }, fields: {} }
+  ui.reel = {
+    draft: { keyword:'DROP', name:'Demo', opening:'Hi!', media_id:'123', reply:'Check DMs', needsLink:true },
+    link: 'http://example.org',
+  }
+  ui.applyReel()
+  assert.equal(ui.reel.error, 'link')
+  assert.equal(opened, 0)
+  ui.reel.link = 'https://example.org/'
+  ui.applyReel()
+  assert.equal(ui.form.active, false)
+  assert.equal(ui.form.opening, 'Hi!\nhttps://example.org/')
+  assert.equal(ui.target, 'post')
+  assert.equal(ui.form.media_id, '123')
+  assert.equal(ui.opts.replies, '')
+  ui.reel.publicReply = true
+  ui.reel.draft.media_id = null
+  ui.applyReel()
+  assert.equal(ui.target, 'next')
+  assert.equal(ui.opts.replies, 'Check DMs')
+  assert.equal(opened, 2)
+})
+
+async function draft(data, headers = {}) {
+  const body = new FormData()
+  for (const [k, v] of Object.entries({ lang: 'tr', consent: 'yes', ...data })) body.set(k, v)
+  const multipart = new Response(body)
+  const result = await mf.dispatchFetch(base + '/api/reels/draft', {
+    method: 'POST', body: await multipart.arrayBuffer(),
+    headers: { cookie, 'X-DropDM-Reel': '1', 'Content-Type': multipart.headers.get('Content-Type'), ...headers },
+  })
+  return { status: result.status, ...JSON.parse((await result.text()) || '{}') }
+}
+test('Reel analysis checks session, consent, ownership, file type and provider isolation', async () => {
+  const input = { media_id: '1999' }
+  assert.equal((await draft(input, { cookie: '' })).status, 401)
+  assert.equal((await draft(input, { Origin: 'https://other.test' })).status, 403)
+  assert.equal((await draft(input, { 'X-DropDM-Reel': '' })).status, 415)
+  assert.equal((await draft({ ...input, consent: 'no' })).error, 'input')
+  assert.equal((await draft({ media_id: '9999' })).error, 'media')
+  assert.equal((await draft({ media_id: 'https://other.test' })).error, 'input')
+  assert.equal((await draft({ file: new File(['wrong'], 'test.mp4', {type:'video/mp4'}) })).error, 'format')
+  assert.equal(reel.requests.length, 0)
+})
+test('Reel to draft reads video, constrains suggestions, removes files and never sends or saves', async () => {
+  const before = (await api('dashboard')).rules
+  const sends = calls.length
+  const { draft: d, status } = await draft({ media_id:'1999' })
+  assert.equal(status, 200)
+  assert.equal(d.media_id, '1999')
+  assert.equal(d.keyword, 'DROP')
+  assert.ok(d.audio && d.frames)
+  assert.deepEqual(reel.upload, ['user_data','3600','reel.mp4',12])
+  const {body} = reel.requests[0]
+  assert.equal(body.model, 'gpt-6.3-astra')
+  assert.equal(body.store, false)
+  assert.deepEqual(body.tools, [{type:'video_read',execution:'server'}])
+  assert.equal(body.input[0].content[0].file_id, 'file-test')
+  assert.equal(body.text.format.strict, true)
+  const file = new File(['0000ftypmp42'], 'private.mp4', {type:'video/mp4'})
+  const uploaded = await draft({ file, key:'test-once',lang:'en' })
+  assert.equal(uploaded.draft.media_id, null)
+  assert.equal(reel.requests[1].key, 'Bearer test-once')
+  assert.match(reel.requests[1].body.input[0].content[1].text, /English/)
+  assert.equal(reel.upload[2], 'reel.mp4')
+  for (const [mode, result, error] of [
+    ['denied', {}, 'access'], ['unread', {}, 'analysis'], ['missing', {}, 'analysis'], ['', { keyword:'' }, 'no_cue'],
+    ['', {keyword:'STOP',evidence:'STOP'}, 'no_cue'], ['', {keyword:'wrong'}, 'no_cue'],
+    ['', {opening:'Visit https://example.org'}, 'result'],
+  ]) {
+    Object.assign(reel, {mode, result})
+    assert.deepEqual(await draft({file}), {status:422, error})
+  }
+  assert.equal(reel.requests.at(-1).key, reel.requests[0].key)
+  assert.equal(reel.deletes, reel.requests.length)
+  assert.deepEqual((await api('dashboard')).rules, before)
+  assert.equal(calls.length, sends)
+  Object.assign(reel, {mode:'',result:{}})
 })
 
 test('v0.5 stale reservations release only fresh comments and never replay the original', async () => {

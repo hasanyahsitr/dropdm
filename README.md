@@ -73,6 +73,15 @@ Search automations by name, keyword or media ID. The editor previews the opening
 - Search and filters cover 100 contacts on the current page plus a pinned conversation if present. D1 keeps the last 50 messages per person. While visible, the dashboard checks for changes every 30 seconds. The bell lists up to 20 unread conversations. Selecting a chat marks its messages read.
 - Each contact has a separate draft in tab memory. Reloading the page clears drafts. [Google Sheets export](docs/Sheets.md) is optional.
 
+## Reel to rule · v0.6.0 (optional)
+
+1. Open **Automations → Choose video**. Pick a Reel from the last 10 posts or upload an MP4 up to 20 MiB. Uploads target the next post by default. Check this before publishing.
+2. Use a saved OpenAI API key or enter one just for this request. The key needs Files, Responses and GPT-6.3 Astra access. You can leave the DM assistant off. Only submit media you have permission to share. OpenAI API usage costs extra.
+3. Confirm and select **Generate draft**. Check the quoted comment prompt, approximate time, keyword and DM. For “Comment GUIDE for the PDF”, supply the actual HTTPS link yourself. Public replies are opt-in. If there is no clear prompt, create the rule manually.
+4. **Open in editor**, review the target, then save. The rule starts paused unless you enable it. Test with a new comment from another account.
+
+The Worker sends the selected video with its audio to [OpenAI video understanding](https://developers.openai.com/api/docs/guides/tools-video-understanding). It requests file deletion after analysis and sets a one-hour file expiry with response storage disabled. D1 receives no recording. Generating a draft sends no DM and creates no rule. The model may miss speech or text. The preview indicates which media the API returned.
+
 ## New in v0.5.0
 
 - **Overview** includes a four-step tour under the info icon. Select an automation to see conversions over all retained data. Manual replies, follow invitations, email prompts and reminders count towards total DMs from this release forward. Earlier totals are unchanged.

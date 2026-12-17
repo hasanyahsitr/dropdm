@@ -7,6 +7,7 @@ import { contacts, editContact, manual, thread, sheets, insights, valid } from '
 import { configure, dispatcher, masked, readConfig, testService } from './integrations'
 import { runJobs } from './flows'
 import { listModels } from './models'
+import { reelDraft } from './reels'
 import { meter } from './usage'
 import { health, monitor, restore, recover, checkVersion, periods, cleanup, forget } from './system'
 import type { Env } from './storage'
@@ -55,7 +56,9 @@ app.use('*', async (c, next) => {
   if (
     c.req.path.startsWith('/api/') &&
     c.req.method !== 'GET' &&
-    !c.req.header('Content-Type')?.startsWith('application/json')
+    !c.req.header('Content-Type')?.startsWith('application/json') &&
+    !(c.req.path === '/api/reels/draft' && c.req.method === 'POST' &&
+      c.req.header('X-DropDM-Reel') === '1' && c.req.header('Content-Type')?.startsWith('multipart/form-data;'))
   )
     return c.body(null, 415)
   await init(c.env.DB)
@@ -157,6 +160,12 @@ app.get('/api/media', async (c) => {
   }
 })
 app.get('/api/services', async (c) => c.json(masked(await readConfig(c.env))))
+app.post('/api/reels/draft', async (c) => {
+  if (c.req.header('X-DropDM-Reel') !== '1' || !c.req.header('Content-Type')?.startsWith('multipart/form-data;'))
+    return c.json({ error: 'input' }, 415)
+  const result = await reelDraft(c.env, c.req.raw)
+  return c.json(result, result.error ? 422 : 200)
+})
 app.post('/api/services/models', async (c) => {
   const result = await listModels(c.env, await input(c))
   return c.json(result, result.error ? 502 : 200)

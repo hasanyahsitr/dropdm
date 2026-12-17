@@ -95,14 +95,17 @@ export async function testConnection(env: Env, auth: Account, url: string) {
   return { username, type, verified, subscribed, error, ok: verified && subscribed && !error }
 }
 
-export async function media(auth: Account) {
+export async function recentMedia(auth: Account) {
   const data = await graph(
     auth,
     auth.account +
       '/media?fields=id,media_type,media_product_type,thumbnail_url,media_url,timestamp,caption&limit=10',
   )
   if (!Array.isArray(data.data)) throw new MetaError('Media list unavailable')
-  return data.data.slice(0, 10).map((m) => {
+  return data.data.slice(0, 10)
+}
+export async function media(auth: Account) {
+  return (await recentMedia(auth)).map((m) => {
     const src = m.media_type === 'VIDEO' ? m.thumbnail_url : m.media_url
     return {
       id: m.id,

@@ -2681,6 +2681,34 @@ summary {
   }
 }
 
+.reel-banner {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 18px;
+  background: linear-gradient(110deg, var(--lilac), var(--card) 66%);
+}
+.reel-banner .badge, .reel-banner button, .reel-dialog .dialog-top small {
+  color: var(--purple);
+  font-weight: 700;
+}
+.reel-banner .badge { background: var(--card) }
+.reel-banner p { margin-top: 4px }
+.reel-dialog { width: min(94%, 550px) }
+.reel-dialog form { max-height: none }
+.reel-dialog fieldset { margin: 0; padding: 20px 26px; min-width: 0; border: 0; gap: 15px; overflow-wrap: anywhere }
+.reel-dialog .segments { grid-template-columns: 1fr 1fr }
+.reel-dialog .check { align-items: flex-start }
+.reel-dialog input[type=file] { font-size: 13px; max-width: 100% }
+.reel-quote { display: grid; gap: 6px; padding: 16px; border-radius: 12px; background: var(--lilac) }
+.reel-error { padding: 0 22px 14px; color: var(--red) }
+@media (max-width: 620px) {
+  .reel-banner { grid-template-columns: auto 1fr; gap: 10px; padding: 16px }
+  .reel-banner button { grid-column: 1/-1 }
+  .reel-dialog fieldset, .reel-dialog .dialog-bottom { padding: 14px }
+  .reel-dialog .dialog-bottom button { padding: 9px }
+}
 .templates {
   padding: 20px;
   margin-bottom: 18px;

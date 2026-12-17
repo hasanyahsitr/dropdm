@@ -4,6 +4,7 @@ import { readdirSync } from 'node:fs'
 
 export const password = randomUUID()
 export const external = { hooks: [], telegram: [], ai: [], fail: false }
+export const reel = { requests: [], deletes: 0, result: {}, mode: '' }
 export const catalogs = []
 export const calls = []
 export const publicCalls = []
@@ -28,7 +29,37 @@ export function start(measure = false) {
       outboundService: async (req) => {
         const url = new URL(req.url)
         if (url.href === 'https://raw.githubusercontent.com/hasanyahsitr/dropdm/main/package.json')
-          return Response.json({ version: '0.5.1' })
+          return Response.json({ version: '0.6.1' })
+        if (url.href === 'https://test.cdninstagram.com/video.mp4') {
+          if (req.headers.has('authorization')) return new Response(null, {status: 403})
+          return new Response('0000ftypisom', { headers: { 'Content-Type': 'video/mp4', 'Content-Length': '12' } })
+        }
+        if (url.origin === 'https://api.openai.com') {
+          if (url.pathname === '/v1/files' && req.method === 'POST') {
+            const f = await req.formData()
+            reel.upload = [f.get('purpose'), f.get('expires_after[seconds]'), f.get('file').name, f.get('file').size]
+            return Response.json({id:'file-test'})
+          }
+          if (url.pathname === '/v1/files/file-test' && req.method === 'DELETE') {
+            reel.deletes++
+            return Response.json({deleted:true})
+          }
+          if (url.pathname === '/v1/responses') {
+            reel.requests.push({ body: await req.json(), key: req.headers.get('authorization') })
+            if (reel.mode === 'denied') return Response.json({error:'private diagnostic'}, {status:403})
+            const draft = {
+              keyword: 'DROP', name: 'DropDM', opening: 'Merhaba {username}, işte rehber!',
+              reply: 'DM kutuna bakabilirsin!', evidence: 'Yoruma DROP yaz', second: 32,
+              needsLink: true, ...reel.result,
+            }
+            return Response.json({status:'completed', output:[
+              {type:'video_read_call', call_id:'read', status:reel.mode === 'unread' ? 'incomplete' : 'completed'},
+              {type:'video_read_call_output', call_id:'read', status:'completed',
+                output:reel.mode === 'missing' ? 'diagnostic' : {audio:{start_seconds:0},frames:[{timestamp_seconds:0}]}},
+              {type:'message', content:[{type:'output_text',text:JSON.stringify(draft)}]},
+            ]})
+          }
+        }
         if (url.hostname === 'hook.example') {
           external.hooks.push({
             raw: await req.text(),

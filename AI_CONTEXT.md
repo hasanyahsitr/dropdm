@@ -1,13 +1,14 @@
 # DropDM · Yapay zekâ için proje devir notu
 
-**17 Aralık 2026 · v0.5.0 · MIT · Hasan Yahşi**
+**17 Aralık 2026 · v0.6.0 · MIT · Hasan Yahşi**
 
 DropDM, profesyonel Instagram hesapları için açık kaynaklı DM otomasyonu sağlar. Her kurulum bir Instagram hesabını yönetir. Kullanıcı uygulamayı kendi Cloudflare hesabında çalıştırır. Ücretsiz barındırma Cloudflare kotalarıyla sınırlıdır. İsteğe bağlı dış hizmetlerin ücretleri ayrı olabilir.
 
 ## Önce hangi sürümü okuyacaksın?
 
 - [Güncel kaynak kodu](https://github.com/hasanyahsitr/dropdm/tree/main) için `main` dalını kullan. Bu belge hazırlanırken incelenen son kod ve site değişikliği [9b80d9a](https://github.com/hasanyahsitr/dropdm/commit/9b80d9a84b7eb0cb119c275f5f4a1ef9113bf6e5) idi.
-- Ana daldaki v0.5.0 sürümünde yeni gelen kutusu, bildirimler, görsel akış, sektör şablonları, dönüşüm grafikleri ve gönderim sorunları ekranı var. contact_info, extra_sends, inbox_settings ve reviewed_errors tabloları ilk açılışta eklenir. Önceki sürümün D1 bağlantısını ve parolasını koru.
+- v0.6.0 ile [Reels’ten kural taslağı](src/reels.ts) eklendi. Yönetici onayıyla `POST /api/reels/draft` seçilen video ve sesi OpenAI Files ve Responses API üzerinden GPT-6.3 Astra’ya iletir. D1 şeması değişmedi. DM asistanı ayrı çalışır. Gerçek API denemesi ücretlidir.
+- v0.5.0 sürümünde yeni gelen kutusu, bildirimler, görsel akış, sektör şablonları, dönüşüm grafikleri ve gönderim sorunları ekranı var. contact_info, extra_sends, inbox_settings ve reviewed_errors tabloları ilk açılışta eklenir. Önceki sürümün D1 bağlantısını ve parolasını koru.
 - [v0.4.0 sürümü](https://github.com/hasanyahsitr/dropdm/releases/tag/v0.4.0) uygulama sürümüdür. Sonrasında siteye 15 bağlantı için Türkçe ve İngilizce kurulum rehberleri eklendi. Yalnızca sürüm arşivini indirirsen bu eklemeleri göremezsin.
 - [Tanıtım sitesi](https://dropdm.aeonavis.io/), [kurulum merkezi](https://dropdm.aeonavis.io/#setup), [MCP](https://dropdm.aeonavis.io/#mcp) ve [entegrasyonlar](https://dropdm.aeonavis.io/#integrations) herkese açıktır. Yönetim paneli ayrı bir Worker içinde çalışır.
 - Bu dosya proje özetidir. Depoya erişimin yoksa eksik dosyaları iste. Yeni bir göreve başlarken `git status -sb`, `git log -3 --oneline` ve `package.json` ile güncel durumu kontrol et. Kod ile bu not çelişirse farkı bildir.

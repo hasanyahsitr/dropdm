@@ -813,6 +813,14 @@
                 </form>
               </details>
             </section>
+            <section class="panel reel-banner" x-show="tab==='rules'||(tab==='home'&&!dashboard.rules.length&&state.tested)">
+              <i class="badge"><svg class="ic"><use href="#i-spark"/></svg></i>
+              <div>
+                <h2 x-text="t('Reels’ten kural oluştur','Create a rule from a Reel')"></h2>
+                <p x-text="t('Astra konuşmayı ve ekrandaki yazıları inceler. Anahtar kelimeyi, DM’i ve yorum yanıtını sen onaylarsın.','Astra checks speech and on-screen text. You review the keyword, DM and public reply.')"></p>
+              </div>
+              <button @click="openReel()" x-text="t('Video seç','Choose video')"></button>
+            </section>
             <section
               class="panel stack templates"
               x-show="tab==='rules'||(tab==='home'&&!dashboard.rules.length&&state.tested)"
@@ -1615,6 +1623,77 @@
           </main>
         </div>
       </div>
+      <dialog class="reel-dialog" x-ref="reelModal" aria-labelledby="reel-title" @cancel="if(reel.busy)$event.preventDefault()" @close="closeReel()">
+        <form x-ref="reelForm" @submit.prevent="reel.draft ? applyReel() : analyzeReel()">
+          <div class="row dialog-top">
+            <div>
+              <small>GPT-6.3 Astra</small>
+              <h2 id="reel-title" x-text="reel.draft?t('Kuralı gözden geçir','Review your rule'):t('Reels’ten kural oluştur','Create a rule from a Reel')"></h2>
+            </div>
+            <button type="button" class="icon" :disabled="reel.busy" :aria-label="t('Kapat','Close')" @click="$refs.reelModal.close()">
+              <svg class="ic"><use href="#i-close"/></svg>
+            </button>
+          </div>
+          <fieldset class="stack" x-show="!reel.draft" :disabled="!!reel.draft || reel.busy">
+            <div class="segments">
+              <button type="button" @click="reel.source='instagram';reel.error=''" :class="{selected:reel.source==='instagram'}">Instagram</button>
+              <button type="button" @click="reel.source='file';reel.error=''" :class="{selected:reel.source==='file'}" x-text="t('MP4 yükle','Upload MP4')"></button>
+            </div>
+            <div class="stack" x-show="reel.source==='instagram'">
+              <p x-text="mediaBusy?t('Yükleniyor…','Loading…'):mediaFail?t('Instagram’a erişilemedi. MP4 yükleyebilirsin.','Instagram unavailable. Try uploading an MP4.'):!reels.length?t('Son 10 gönderide Reels bulunamadı. MP4 yükleyebilirsin.','No Reels in the last 10 posts. Try uploading an MP4.'):t('Son 10 gönderinden bir Reels seç. En fazla 20 MB.','Choose a Reel from your last 10 posts. Up to 20 MB.')"></p>
+              <div class="media-pick">
+                <template x-for="(item,i) in reels" :key="item.id">
+                  <button type="button" @click="reel.id=item.id;reel.error=''" :class="{picked:reel.id===item.id}" :aria-pressed="reel.id===item.id" :aria-label="item.caption||item.id" :title="item.caption||item.id">
+                    <span x-text="'Reel '+(i+1)"></span>
+                    <template x-if="item.cover"><img :src="item.cover" alt="" @error="$el.hidden=true"/></template>
+                    <i x-show="reel.id===item.id">✓</i>
+                  </button>
+                </template>
+              </div>
+              <small x-text="reels.find(p=>p.id===reel.id)?.caption"></small>
+            </div>
+            <label x-show="reel.source==='file'">
+              <span x-text="t('Video dosyası · en fazla 20 MB','Video file · up to 20 MB')"></span>
+              <input type="file" x-ref="reelFile" accept="video/mp4,.mp4" :required="reel.source==='file'" @change="reel.error=''"/>
+              <small x-text="t('Taslak, sıradaki gönderiyi hedefler. Düzenleyicide değiştirebilirsin.','The draft targets your next post. You can change it in the editor.')"></small>
+            </label>
+            <label>
+              <span x-text="t('OpenAI API anahtarı','OpenAI API key')"></span>
+              <input type="password" x-ref="reelKey" maxlength="512" autocomplete="off" :required="!reel.saved" :placeholder="reel.saved?t('Kayıtlı OpenAI anahtarını kullan','Use saved OpenAI key'):'sk-…'"/>
+              <small x-text="t('Buraya girdiğin anahtar yalnızca bu analiz için kullanılır. DM asistanı ayarların değişmez.','A key entered here is used only for this analysis. Your DM assistant settings stay unchanged.')"></small>
+            </label>
+            <label class="check"><input type="checkbox" required x-model="reel.consent"/>
+              <span x-text="t('Video ve sesin OpenAI’a gönderilmesini ve API ücretini kabul ediyorum.','I agree to send video and audio to OpenAI and accept API charges.')"></span>
+            </label>
+            <small x-text="t('Analizden sonra dosya için silme isteği gönderilir. Yüklemenin süresi 1 saattir.','Deletion is requested after analysis. The uploaded file expires in one hour.')"></small>
+          </fieldset>
+          <template x-if="reel.draft">
+            <fieldset class="stack">
+              <div class="reel-quote">
+                <small x-text="reel.draft.audio && reel.draft.frames?t('Ses ve görüntü incelendi','Audio and frames analyzed'):reel.draft.audio?t('Yalnızca ses incelendi','Audio only'):t('Yalnızca görüntü incelendi','Frames only')"></small>
+                <small x-text="t('Videodaki çağrı · yaklaşık ','Video prompt · around ')+reel.draft.second+' s'"></small>
+                <strong x-text="reel.draft.evidence"></strong>
+              </div>
+              <p><b x-text="reel.draft.keyword"></b> → <span x-text="reel.draft.opening"></span></p>
+              <label>
+                <span x-text="reel.draft.needsLink?t('Videoda vaat edilen bağlantı','Link promised in the video'):t('DM bağlantısı (isteğe bağlı)','DM link (optional)')"></span>
+                <input type="url" maxlength="390" :required="reel.draft.needsLink" placeholder="https://" x-model="reel.link" @input="reel.error=''"/>
+              </label>
+              <label class="check"><input type="checkbox" x-model="reel.publicReply"/>
+                <span><b x-text="t('Yoruma herkese açık yanıt da ekle','Include public reply')"></b><br/><span x-text="reel.draft.reply"></span></span>
+              </label>
+              <p x-text="t('Taslak duraklatılmış açılır. Kaydetmeden önce hedefi, kelimeyi ve mesajı kontrol et.','The draft opens paused. Check the target, keyword and message before saving.')"></p>
+            </fieldset>
+          </template>
+          <p class="reel-error" role="alert" x-show="reel.error" x-text="reelProblem"></p>
+          <div class="row dialog-bottom">
+            <button type="button" :disabled="reel.busy" @click="$refs.reelModal.close();edit()" x-text="t('Elle oluştur','Create manually')"></button>
+            <button class="primary" :disabled="reel.busy||(!reel.draft&&(!reel.consent||(reel.source==='instagram'&&!reel.id)))">
+              <span aria-live="polite" x-text="reel.busy?t('İnceleniyor…','Analyzing…'):reel.draft?t('Düzenleyicide aç','Open in editor'):t('Taslak oluştur','Generate draft')"></span>
+            </button>
+          </div>
+        </form>
+      </dialog>
       <dialog x-ref="editor" aria-labelledby="edit-title">
         <form
           @submit.prevent="save()"

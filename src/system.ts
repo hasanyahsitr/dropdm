@@ -4,7 +4,7 @@ import { graph } from './graph'
 import { valid, now } from './contacts'
 import { readConfig, telegram } from './integrations'
 
-export const version = '0.5.0'
+export const version = '0.6.0'
 export const periods = [0, 30, 90, 180, 365]
 
 export async function usage(db: D1Database) {

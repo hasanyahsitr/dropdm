@@ -578,6 +578,80 @@ function panel() {
     form: blank(),
     target: 'all',
     posts: [],
+    reel: {},
+    get reels() {
+      return this.posts.filter(p => p.type === 'Reels')
+    },
+    async openReel() {
+      this.reel = { source: 'instagram', id: '', link: '', saved: false, busy: false, consent: false }
+      this.$refs.reelForm.reset()
+      this.$refs.reelModal.showModal()
+      this.loadPosts()
+      const settings = await this.api('services').catch(() => null)
+      this.reel.saved = settings?.ai?.provider === 'openai' && settings.ai.hasKey
+    },
+    closeReel() {
+      this.$refs.reelForm.reset()
+      this.reel = {}
+    },
+    get reelProblem() {
+      return ({
+        key: this.t('OpenAI API anahtarını gir.', 'Enter an OpenAI API key.'),
+        media: this.t('Video alınamadı. MP4 dosyasını yükleyebilirsin.', 'Video unavailable. Try uploading the MP4.'),
+        size: this.t('En fazla 20 MB boyutunda bir MP4 seç.', 'Choose an MP4 up to 20 MB.'),
+        format: this.t('Geçerli bir MP4 seç.', 'Choose a valid MP4.'),
+        access: this.t('Anahtarın Astra, Files ve Responses erişimini kontrol et.', 'Check key access to Astra, Files and Responses.'),
+        quota: this.t('OpenAI kotanı ve kullanım limitini kontrol et.', 'Check OpenAI quota and rate limits.'),
+        no_cue: this.t('Net bir yorum çağrısı bulunamadı. Anahtar kelimeyi kendin belirleyebilirsin.', 'No clear comment prompt found. You can set a keyword manually.'),
+        result: this.t('Öneri doğrulanamadı. Manuel kural oluşturabilirsin.', 'Could not verify the suggestion. You can create a rule manually.'),
+        link: this.t('Geçerli bir https:// bağlantısı gir.', 'Enter a valid https:// link.'),
+      })[this.reel.error] || this.t('Video incelenemedi. Dosyayı ve bağlantını kontrol et.', 'Analysis failed. Check the video and your connection.')
+    },
+    async analyzeReel() {
+      if (this.reel.busy || !this.reel.consent) return
+      const body = new FormData()
+      if (this.reel.source === 'instagram') {
+        if (!this.reels.some(p => p.id === this.reel.id)) return
+        body.set('media_id', this.reel.id)
+      } else {
+        const file = this.$refs.reelFile.files[0]
+        if (!file || file.size > 20 * 1024 * 1024) { this.reel.error = 'size'; return }
+        body.set('file', file, 'reel.mp4')
+      }
+      body.set('lang', this.lang)
+      body.set('consent', 'yes')
+      body.set('key', this.$refs.reelKey.value.trim())
+      this.$refs.reelKey.value = ''
+      this.reel.error = ''
+      this.reel.busy = true
+      try {
+        const { draft } = await this.api('reels/draft', 'POST', body)
+        this.reel.draft = draft
+        this.reel.publicReply = false
+        this.$refs.reelModal.scrollTop = 0
+      } catch (e) {
+        this.reel.error = e.message
+      } finally {
+        this.reel.busy = false
+      }
+    },
+    applyReel() {
+      const d = this.reel.draft
+      const link = this.reel.link.trim()
+      if (link || d.needsLink) {
+        try {
+          const url = new URL(link)
+          if (url.protocol !== 'https:' || url.username || url.password || /\s/.test(link)) throw Error()
+        } catch { this.reel.error = 'link'; return }
+      }
+      const rule = blank()
+      Object.assign(rule, { name: d.name, media_id: d.media_id || '', keywords: d.keyword,
+        opening: d.opening + (link ? '\n' + link : ''), active: false })
+      rule.options.next = d.media_id ? 0 : 1
+      rule.options.replies = this.reel.publicReply ? d.reply : ''
+      this.$refs.reelModal.close()
+      this.edit(rule)
+    },
     mediaBusy: false,
     mediaFail: false,
     node: 1,
@@ -1086,10 +1160,11 @@ function panel() {
       }
     },
     async api(path, method = 'GET', body = {}) {
+      const multipart = typeof FormData !== 'undefined' && body instanceof FormData
       const r = await fetch('/api/' + path, {
         method,
-        headers: { 'Content-Type': 'application/json' },
-        body: method === 'GET' ? undefined : JSON.stringify(body),
+        headers: multipart ? { 'X-DropDM-Reel': '1' } : { 'Content-Type': 'application/json' },
+        body: method === 'GET' ? undefined : multipart ? body : JSON.stringify(body),
       })
       const data = await r.json()
       if (!r.ok) {
@@ -1105,6 +1180,7 @@ function panel() {
           this.editingContact = false
           this.key = ''
           this.$refs.editor?.close()
+          this.$refs.reelModal?.close()
         }
         throw Error(data.error)
       }

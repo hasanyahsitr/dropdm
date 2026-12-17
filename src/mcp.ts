@@ -162,7 +162,7 @@ export async function mcp(c: Context<App>) {
           ? params.protocolVersion
           : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'dropdm', version: '0.5.0' },
+        serverInfo: { name: 'dropdm', version: '0.6.0' },
       })
     case 'ping':
       return result({})
