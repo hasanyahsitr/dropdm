@@ -4,7 +4,7 @@ import { graph } from './graph'
 import { valid, now } from './contacts'
 import { readConfig, telegram } from './integrations'
 
-export const version = '0.4.0'
+export const version = '0.5.0'
 export const periods = [0, 30, 90, 180, 365]
 
 export async function usage(db: D1Database) {
@@ -162,6 +162,9 @@ export async function forget(db: D1Database, user: string, days = 0) {
   const ids = 'SELECT id FROM deliveries WHERE recipient=?1'
   const sql = [
     'INSERT OR IGNORE INTO opt_outs(user_id) SELECT user_id FROM contacts WHERE user_id=?1 AND paused=1',
+    'DELETE FROM reviewed_errors WHERE log_id IN (' + ids + ')',
+    'DELETE FROM extra_sends WHERE user_id=?1',
+    'DELETE FROM contact_info WHERE user_id=?1',
     'DELETE FROM journeys WHERE opening IN (' + ids + ')',
     'DELETE FROM sent_logs WHERE id IN (' + ids + ')',
     'DELETE FROM inbox WHERE user_id=?1',

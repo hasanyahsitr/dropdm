@@ -2712,3 +2712,137 @@ summary {
 .maintenance input[hidden] { display: none }
 .maintenance small { color: var(--muted) }
 .maintenance .link { text-align: left }
+
+/* Workspace actions and notifications */
+.bell, .reply-box { position: relative }
+.bell b, .unread-count {
+  min-width: 18px;
+  padding: 1px 5px;
+  background: var(--fill);
+  border-radius: 999px;
+  color: white;
+  font-size: 11px;
+  text-align: center;
+  flex: none;
+}
+.bell b { position: absolute; top: -2px; right: -1px }
+.notices {
+  position: fixed;
+  top: 64px;
+  right: 16px;
+  width: min(370px, 100vw - 32px);
+  max-height: 74dvh;
+  overflow-y: auto;
+  z-index: 6;
+  box-shadow: 0 18px 60px #07113025;
+}
+.notice-row { width: 100%; margin-top: 9px; text-align: left; justify-content: flex-start }
+.notice-row span { flex: 1; overflow-wrap: anywhere }
+.notices .hint { margin-top: 14px }
+.mail-head .unread-filter {
+  min-height: 28px;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 18px;
+}
+.unread-filter[aria-pressed=true] { background: var(--fill); color: white }
+.snippet-box {
+  position: absolute;
+  inset: auto 8px calc(100% - 20px);
+  max-height: min(38dvh,330px);
+  padding: 12px;
+  z-index: 2;
+  box-shadow: 0 10px 35px #18214b20;
+  overflow-y: auto;
+}
+.snippet-text {
+  flex: 1;
+  font-size: 13px;
+  text-align: left;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.snippet-box .inline { margin: 7px 0 }
+.quick-button { font-size: 12px; gap: 4px }
+.compose .row { gap: 5px }
+.recovery, .sector-list, .walkthrough { margin-bottom: 16px }
+.issue { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px }
+.issue .inline { flex-wrap: wrap }
+.walkthrough {
+  background: linear-gradient(110deg, var(--tint), var(--card));
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+}
+.walkthrough > div:first-child { flex: 1 1 380px }
+.walkthrough small { color: var(--accent); font-weight: 600 }
+.walkthrough h2 { margin: 5px 0 }
+.walkthrough p { color: var(--text) }
+.sector-list summary, .canvas-tools summary { font-weight: 650; font-size: 15px }
+.sector-grid, .conversion-grid {
+  margin: 18px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr));
+  gap: 12px;
+}
+.sector-grid button { justify-content: flex-start; text-align: left; gap: 12px }
+.sector-grid small { display: block; color: var(--accent); margin-top: 2px }
+.sector-grid .badge { width: 36px; height: 36px; border-radius: 10px }
+.conversion { margin-top: var(--gap) }
+.conversion select { max-width: min(100%,320px) }
+.conversion-grid { grid-template-columns: repeat(4, minmax(0,1fr)); margin-bottom: 13px }
+.conversion-grid > div { --color: var(--fill); padding: 14px; background: var(--base); border-radius: 12px }
+.conversion-grid > div:nth-child(2) { --color: var(--purple) }
+.conversion-grid > div:nth-child(3) { --color: var(--orange) }
+.conversion-grid > div:nth-child(4) { --color: var(--green) }
+.conversion-grid strong { font-size: 23px; overflow-wrap: anywhere }
+.conversion-grid span { color: var(--color); font-size: 13px }
+.rate { height: 6px; margin-top: 12px; background: var(--track); border-radius: 8px }
+.rate i { display: block; background: var(--color); border-radius: inherit; height: 100%; transition: width .3s }
+.canvas-tools { border: 1px solid var(--line); padding: 14px; border-radius: 15px; min-width: 0 }
+.canvas-tools p { font-size: 12px; margin: 8px 0 12px }
+.palette, .path-pair, .flow-drop { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.canvas-tools button { font-size: 12px; padding: 6px 9px; min-height: 33px; gap: 5px; overflow-wrap: anywhere }
+.canvas-tools .ic { width: 15px; height: 15px }
+.canvas-tools [draggable] { cursor: grab }
+.flow-drop {
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 12px 12px var(--base);
+  border: 1px dashed var(--track);
+  border-radius: 12px;
+  margin-top: 12px;
+  padding: 14px 10px;
+  gap: 9px 6px;
+}
+.flow-drop.dragging { background: var(--tint); border-color: var(--accent) }
+.flow-drop > button:first-child { background: var(--mint); color: var(--green) }
+.flow-drop > button:nth-child(2) { color: var(--accent); background: var(--tint) }
+.block-pill { display: flex }
+.block-pill button:first-child { border-radius: 9px 0 0 9px }
+.block-pill button:last-child { border-radius: 0 9px 9px 0; border-left: none; color: var(--red) }
+.path-pair { margin-top: 10px }
+.path-pair button[draggable] { flex: 1; background: var(--lilac); color: var(--purple) }
+@media (max-width: 850px) {
+  .conversion-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
+@media (max-width: 560px) {
+  header .tools .icon { width: 32px }
+  header .language { padding-inline: 3px }
+  .compose .row small { display: none }
+  .mail-head { padding: 10px; gap: 5px }
+  .actions { flex-wrap: wrap }
+}
+@media (max-width: 370px) {
+  header .language .ic, .list-side .mail-count { display: none }
+  .tools .language { font-size: 12px }
+}
+
+.flow-drop > * + * { position: relative; margin-left: 12px }
+.flow-drop > * + *:before {
+  position: absolute;
+  content: '→';
+  left: -16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.flow-drop .final-step { background: var(--tint); color: var(--accent) }
+dialog .feedback { margin: 0 16px; padding: 8px 12px }

@@ -234,6 +234,7 @@ function panel() {
     checkSystem() {
       return this.run(async () => {
         await this.api('system/check', 'POST')
+        this.state = await this.api('state')
         this.result = null
         await this.loadSystem()
       })
@@ -510,6 +511,7 @@ function panel() {
         not_following: ['Takip etmiyor', 'Not following'],
         following: ['Takip ediyor', 'Following'],
         paused: ['Kişi duraklatıldı', 'Contact paused'],
+        invalid_time: ['Zaman bilgisi eksik veya geçersiz', 'Missing or invalid timestamp'],
         expired: ['Mesajlaşma süresi doldu', 'Messaging window expired'],
         email: ['E-posta izni istendi', 'Email consent requested'],
         email_wait: ['E-posta veya GEÇ bekleniyor', 'Awaiting email or SKIP'],
@@ -582,6 +584,118 @@ function panel() {
     branchB: false,
     variantB: false,
     phoneDark: true,
+    alerts: { unread: [], problems: [] },
+    noticesOpen: false,
+    polling: false,
+    syncError: false,
+    snippets: [],
+    newSnippet: '',
+    snippetsOpen: false,
+    original: {},
+    get alertCount() {
+      return this.alerts.unread.length + this.alerts.problems.length
+    },
+    async pollInbox(force = false) {
+      if (!this.signed || this.approval || this.busy || this.polling || document.hidden) return
+      this.polling = true
+      const tab = this.tab, offset = this.offset, selected = this.person?.user_id
+      const previousAlerts = this.alerts
+      const unchanged = () => this.signed && !this.busy && previousAlerts === this.alerts && this.tab === tab &&
+        this.offset === offset && this.person?.user_id === selected
+      try {
+        const since = !force && this.alerts.pulse ? '?since=' + this.alerts.pulse : ''
+        const alerts = await this.api('notifications' + since)
+        if (!unchanged()) return
+        if (alerts.unchanged) { this.syncError = false; return }
+        this.syncError = false
+        if (tab !== 'inbox') {
+          this.alerts = alerts
+          return
+        }
+        const rows = await this.api('contacts?offset=' + offset)
+        if (!unchanged()) return
+        if (selected && !rows.some(p => p.user_id === selected)) {
+          const pinned = await this.api('contacts?user=' + selected)
+          if (!unchanged()) return
+          if (pinned.length) rows.unshift(pinned[0])
+        }
+        const current = rows.find(p => p.user_id === selected)
+        if (!current) {
+          if (!selected && rows.length) {
+            const messages = await this.api('contacts/' + rows[0].user_id)
+            if (!unchanged()) return
+            this.presentChat(rows[0], messages, false)
+          } else if (selected && !this.editingContact && !this.drafts[selected]) {
+            this.person = null
+            this.viewing = false
+            this.messages = []
+          } else if (selected) return
+        } else if (current.last_id !== this.person.last_id) {
+          const messages = await this.api('contacts/' + selected)
+          if (!unchanged()) return
+          const el = this.$refs.thread
+          const bottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 45
+          this.presentChat(current, messages, false, bottom)
+        } else this.person = current
+        this.alerts = alerts
+        this.inbox = rows
+        if (this.viewing && this.chatVisible && this.$refs.thread?.offsetWidth) await this.markRead()
+      } catch {
+        this.syncError = true
+      } finally {
+        this.polling = false
+      }
+    },
+    get chatVisible() {
+      return !!this.person && this.people.some(p => p.user_id === this.person.user_id)
+    },
+    async markRead() {
+      const p = this.person
+      const id = this.messages.at(-1)?.id
+      if (!p?.unread || !id) return
+      await this.api('read/' + p.user_id, 'POST', { id })
+      p.unread = 0
+      this.alerts.unread = this.alerts.unread.filter(a => a.user_id !== p.user_id || a.latest > id)
+    },
+    openAlert(user) {
+      return this.run(async () => {
+        const rows = await this.api('contacts?user=' + user)
+        if (!rows.length) return
+        this.snippets = await this.api('snippets')
+        this.offset = 0
+        this.query = ''
+        this.inboxFilter = 'all'
+        const all = await this.api('contacts?offset=0')
+        this.inbox = all.some(p => p.user_id === user) ? all : [rows[0], ...all]
+        this.nav('inbox')
+        const contact = this.inbox.find(p => p.user_id === user)
+        await this.openPerson(contact)
+      })
+    },
+    resolveIssue(issue, action) {
+      if (action !== 'dismiss' && !confirm(this.t(
+        'Instagram’da sonucu kontrol ettin mi? Yalnızca kayıt değişir, mesaj gönderilmez.',
+        'Did you check Instagram? This only changes the record. No DM will be sent.',
+      ))) return
+      return this.run(async () => {
+        await this.api('resolve/' + issue.id, 'POST', { action })
+        this.alerts = await this.api('notifications')
+        await this.refresh()
+      })
+    },
+    saveSnippets(items) {
+      return this.run(async () => {
+        this.snippets = await this.api('snippets', 'PUT', { items })
+        this.newSnippet = ''
+      })
+    },
+    insertSnippet(text) {
+      const id = this.person.user_id
+      const draft = this.drafts[id]
+      this.drafts[id] = (draft ? draft + '\n' : '') + text.replaceAll('{username}', () => this.person.username)
+      this.snippetsOpen = false
+      this.$nextTick(() => this.$refs.reply.focus())
+    },
     inbox: [],
     person: null,
     messages: [],
@@ -635,6 +749,7 @@ function panel() {
       )
     },
     get profileOpen() {
+      if (!this.chatVisible) return false
       if (this.mailWidth < 690 && !this.viewing) return false
       return !!this.person && (this.profileChoice ?? this.mailWidth >= 990)
     },
@@ -642,6 +757,7 @@ function panel() {
       const normalize = (s) => s.toLowerCase().replace(/[ıİ]/g, 'i').replace(/\u0307/g, '')
       const q = normalize(this.query.trim().replace(/^@/, ''))
       return this.inbox.filter((p) => {
+        if (this.inboxFilter === 'unread' && !p.unread) return false
         if (this.inboxFilter === 'open' && !this.replyAllowed(p)) return false
         if (this.inboxFilter === 'paused' && (!p.paused || p.stopped)) return false
         if (this.inboxFilter === 'stop' && !p.stopped) return false
@@ -700,8 +816,9 @@ function panel() {
         (minutes % 60) + this.t(' dk kaldı', 'm left')
     },
     editContact() {
-      const { paused, tags, fields } = this.person
-      this.contactForm = { paused: !!paused, tags, fields }
+      const { paused, tags, fields, note } = this.person
+      this.original = { paused: !!paused, tags, fields, note: note || '' }
+      this.contactForm = { ...this.original }
       this.editingContact = true
     },
     async loadPosts() {
@@ -729,8 +846,16 @@ function panel() {
       })
     },
     async loadPeople(offset = 0) {
+      if (offset !== this.offset) {
+        this.viewing = false
+        this.profileChoice = null
+      }
       const rows = await this.api('contacts?offset=' + offset)
       if (!rows.length && offset) return this.loadPeople(offset > this.offset ? this.offset : 0)
+      if (this.person && this.offset === offset && !rows.some(p => p.user_id === this.person.user_id)) {
+        const pinned = await this.api('contacts?user=' + this.person.user_id)
+        if (pinned.length) rows.unshift(pinned[0])
+      }
       const person = rows.find((p) => p.user_id === this.person?.user_id) || rows[0]
       if (person) await this.openPerson(person, false)
       else {
@@ -743,7 +868,17 @@ function panel() {
     },
     async openPerson(p, view = true) {
       const messages = await this.api('contacts/' + p.user_id)
-      if (this.person?.user_id !== p.user_id) this.editingContact = false
+      this.presentChat(p, messages, view)
+      if (view) {
+        if (this.inboxFilter === 'unread') this.inboxFilter = 'all'
+        await this.markRead()
+      }
+    },
+    presentChat(p, messages, view, scroll = true) {
+      if (this.person?.user_id !== p.user_id) {
+        this.editingContact = false
+        this.snippetsOpen = false
+      }
       if (view) {
         this.viewing = true
         if (this.mailWidth < 990) this.profileChoice = false
@@ -756,7 +891,7 @@ function panel() {
         startsDay: !i || new Date(message.created_at * 1000).toDateString() !==
           new Date(messages[i - 1].created_at * 1000).toDateString(),
       }))
-      this.scrollThread()
+      if (scroll) this.scrollThread()
     },
     scrollThread() {
       this.$nextTick(() => {
@@ -767,13 +902,18 @@ function panel() {
       return this.run(async () => {
         const id = this.person.user_id
         this.inboxTime = Date.now()
-        if (send && (!this.canSend || !this.drafts[id].trim())) return
+        if (!this.chatVisible || (send && (!this.canSend || !this.drafts[id].trim() || this.drafts[id].length > 1000))) return
+        const changes = Object.fromEntries(Object.entries(this.contactForm)
+          .filter(([key, value]) => value !== this.original[key]))
         await this.api(
           'contacts/' + id,
           send ? 'POST' : 'PATCH',
-          send ? { text: this.drafts[id] } : this.contactForm,
+          send ? { text: this.drafts[id] } : { ...changes, original: this.original },
         )
-        if (send) this.drafts[id] = ''
+        if (send) {
+          this.drafts[id] = ''
+          await this.markRead()
+        }
         else this.editingContact = false
         this.toast(send ? this.t('Yanıt gönderildi', 'Reply sent') : this.t('Kişi kaydedildi', 'Contact saved'))
         await this.loadPeople(this.offset)
@@ -922,6 +1062,8 @@ function panel() {
               'Yedek parolasını, dosyayı ve kural sayısını kontrol et.',
               'Check the backup password, file and rule count.',
             ),
+            stale: this.t('Kişi kaydı değişti. Yenile ve güncel kaydı tekrar düzenle.', 'Contact changed. Refresh and edit the latest version.'),
+            account_locked: this.t('Bu kurulum tek Instagram hesabına bağlı. Farklı hesap için ayrı kurulum kullan.', 'Use a separate installation for a different Instagram account.'),
             password: this.t('Parola hatalı.', 'Incorrect password.'),
             session: this.t('Oturum sona erdi.', 'Session expired.'),
             limit: this.t('10 dakika sonra tekrar dene.', 'Try again in 10 minutes.'),
@@ -953,6 +1095,9 @@ function panel() {
       if (!r.ok) {
         if (r.status === 401) {
           this.signed = false
+          this.alerts = { unread: [], problems: [] }
+          this.snippets = []
+          this.noticesOpen = false
           this.drafts = {}
           this.person = null
           this.inbox = []
@@ -975,6 +1120,8 @@ function panel() {
       setInterval(() => {
         if (this.tab === 'inbox' && this.signed) this.inboxTime = Date.now()
       }, 10000)
+      setInterval(() => this.pollInbox(), 30000)
+      document.addEventListener('visibilitychange', () => this.pollInbox())
       window.addEventListener('hashchange', () => {
         const target = location.hash.slice(1)
         if (this.signed && this.menu.some((row) => row[0] === target)) this.go(target)
@@ -995,6 +1142,7 @@ function panel() {
       this.state = await this.api('state')
       this.signed = true
       if (this.approval) return
+      this.alerts = await this.api('notifications')
       this.secretOnly = false
       this.creds.account = this.state.account || ''
       this.step = this.state.previousWebhook ? 3 : this.state.tested ? 4 : this.state.account ? 3 : 1
@@ -1005,13 +1153,20 @@ function panel() {
         await this.refresh()
         if (location.hash === '#system') await this.loadSystem()
         if (location.hash === '#services') await this.loadServices()
-        if (location.hash === '#inbox') await this.loadPeople()
+        if (location.hash === '#inbox') {
+          this.snippets = await this.api('snippets')
+          await this.loadPeople()
+        }
         this.nav(
           this.menu.some((row) => row[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'home',
         )
       }
     },
     nav(tab) {
+      if (this.tourIndex >= 0 && this.tour[this.tourIndex][0] !== tab) this.tourIndex = -1
+      if (tab === 'home' && !localStorage.getItem('dropdm-tour') && !this.dashboard.rules.length && this.state.tested)
+        this.tourIndex = 0
+      this.noticesOpen = false
       if (tab === 'inbox') {
         if (this.tab !== tab) {
           this.viewing = false
@@ -1058,7 +1213,7 @@ function panel() {
       return this.run(async () => {
         this.result = await this.api('test', 'POST')
         await this.loadSystem()
-        if (this.result.verified) this.state.tested = this.result.ok ? this.result.username : null
+        this.state = await this.api('state')
       })
     },
     async copy(text) {
@@ -1077,9 +1232,126 @@ function panel() {
         if (['home', 'rules', 'logs'].includes(tab)) await this.refresh()
         if (tab === 'system' || tab === 'setup') await this.loadSystem()
         if (tab === 'services') await this.loadServices()
-        if (tab === 'inbox') await this.loadPeople(this.tab === 'inbox' ? this.offset : 0)
+        if (tab === 'logs') this.alerts = await this.api('notifications')
+        if (tab === 'inbox') {
+          this.snippets = await this.api('snippets')
+          await this.loadPeople(this.tab === 'inbox' ? this.offset : 0)
+          this.alerts = await this.api('notifications')
+        }
         this.nav(tab)
       })
+    },
+    tourIndex: -1,
+    get tour() {
+      return [
+        ['home', this.t('DropDM’e hoş geldin', 'Welcome to DropDM'), this.t('Gönderimlerini ve bağlantı durumunu burada izle. Dört kısa adımda paneli tanı.', 'See delivery totals and your connection status here. Explore the dashboard in four steps.')],
+        ['rules', this.t('İlk otomasyonunu kur', 'Build an automation'), this.t('Bir şablon seç. Akışa düğme, koşul veya bekleme ekle. Kaydetmeden önce telefon önizlemesini kontrol et.', 'Pick a template. Add a button, condition or delay. Check the phone preview before saving.')],
+        ['inbox', this.t('Konuşmayı devral', 'Take over a conversation'), this.t('Bir kişiyi aç, yanıt süresini kontrol et. Kişiyi düzenle bölümünden otomasyonu duraklatabilir veya not ekleyebilirsin.', 'Select a contact and check the reply window. Edit a contact to add notes or pause automation.')],
+        ['logs', this.t('Sonucu doğrula', 'Verify delivery'), this.t('Başka bir hesaptan test yorumu yaz. Webhook kaydını ve gönderim durumunu kontrol et. Bildirim zilinden bekleyen sorunlara dön.', 'Test a comment from a second account. Check webhook receipts and deliveries. Use the bell to review issues.')],
+      ]
+    },
+    async tourStep(i) {
+      if (i < 0 || i >= this.tour.length) {
+        this.tourIndex = -1
+        localStorage.setItem('dropdm-tour', 'done')
+        return
+      }
+      const tab = this.tour[i][0]
+      if (this.tab !== tab) await this.go(tab)
+      if (this.tab === tab) this.tourIndex = i
+    },
+    get sectors() {
+      return [
+        ['bag', this.t('E-ticaret','Online store'), this.t('KATALOG','CATALOG'), this.t('Merhaba {username}! Hangi ürün grubunu incelemek istersin?', 'Hi {username}! Which product category interests you?')],
+        ['book', this.t('Eğitim','Education'), this.t('KURS','COURSE'), this.t('Merhaba {username}, hangi seviyede eğitim arıyorsun?', 'Hi {username}, what course level are you looking for?')],
+        ['clock', this.t('Güzellik salonu','Beauty salon'), this.t('BAKIM','BEAUTY'), this.t('Merhaba {username}, hangi işlem ve tarih için bilgi istersin?', 'Hi {username}, which treatment and date do you prefer?')],
+        ['grid', this.t('Emlak','Real estate'), this.t('İLAN','LISTING'), this.t('Merhaba {username}, hangi bölgede ev arıyorsun? Kiralık mı satılık mı?', 'Hi {username}, which area interests you? Rent or buy?')],
+        ['heart', this.t('Restoran','Restaurant'), this.t('MASA','TABLE'), this.t('Merhaba {username}, hangi gün, saat ve kaç kişi için masa arıyorsun?', 'Hi {username}, what day, time and party size should we check?')],
+        ['instagram', this.t('İçerik üreticisi','Creator'), this.t('REHBER','GUIDE'), this.t('Merhaba {username}, rehberin hangi bölümünü merak ediyorsun?', 'Hi {username}, which part of the guide interests you?')],
+      ]
+    },
+    useTemplate(s) {
+      const draft = blank()
+      Object.assign(draft, { name: s[1], keywords: s[2], opening: s[3] })
+      draft.options.tag = s[2]
+      this.edit(draft)
+    },
+    duplicate(rule) {
+      const { id, ...copy } = rule
+      this.edit({ ...copy, name: rule.name.slice(0, 68) + this.t(' · Kopya',' · Copy'), active: false })
+    },
+    reportId: '',
+    get conversions() {
+      const id = Number(this.reportId)
+      const totals = { sent: 0, taps: 0, tracked: 0, clicks: 0, replies: 0 }
+      for (const a of this.dashboard.insights) {
+        if (id && a.rule !== id) continue
+        if (a.rule <= 0) continue
+        for (const k in totals) totals[k] += Number(a[k] || 0)
+      }
+      return [
+        [this.t('Açılış DM','Opening DMs'), totals.sent, totals.sent],
+        [this.t('Hızlı yanıt','Quick replies'), totals.taps, totals.sent],
+        [this.t('Yorum yanıtı','Public replies'), totals.replies, totals.sent],
+        [this.t('Tekil tıklama','Unique clicks'), totals.clicks, totals.tracked],
+      ]
+    },
+    dragging: '',
+    get blocks() {
+      return [
+        ['tag', this.t('Etiket','Tag'), 'plus', 4, !!this.opts.tag],
+        ['button', this.t('Hızlı yanıt','Quick reply'), 'chat', 3, this.two],
+        ['choice', this.t('İkinci yol','Second path'), 'link', 3, this.two && !!this.opts.choice],
+        ['gate', this.t('Takip kontrolü','Follow check'), 'heart', 3, this.two && !!this.opts.gate],
+        ['email', this.t('E-posta','Email'), 'send', 3, this.two && !!this.opts.email],
+        ['delay', this.t('Bekleme','Delay'), 'clock', 3, this.two && !!this.opts.delay],
+        ['track', this.t('Tıklama ölçümü','Click tracking'), 'history', 4, this.opts.track],
+        ['reminder', this.t('Hatırlatma','Reminder'), 'bell', 4, this.two && this.opts.track && !!this.opts.reminder],
+      ]
+    },
+    applyBlock(key) {
+      const block = this.blocks.find(b => b[0] === key)
+      if (!block) return
+      this.dragging = ''
+      const o = this.opts
+      if (block[3] === 3 || key === 'reminder') {
+        this.two = true
+        this.form.button ||= this.t('Bilgi al','Learn more')
+      }
+      this.branchB = key === 'choice'
+      if (key === 'choice') o.choice ||= this.t('Diğer seçenek','More options')
+      if (key === 'gate') o.gate ||= this.t('Devam etmek için bizi takip et.', 'Follow us to continue.')
+      if (key === 'email') o.email ||= this.t('Bilgi gönderebilmemiz için e-posta adresini paylaşabilirsin.', 'Share your email to receive more information.')
+      if (key === 'delay') o.delay ||= 5
+      if (key === 'track' || key === 'reminder') o.track = true
+      if (key === 'reminder') {
+        o.minutes ||= 30
+        o.reminder ||= this.t('Bağlantıyı tekrar paylaşıyorum. {link}', 'Here’s your link again. {link}')
+      }
+      if (key === 'tag') o.tag ||= this.t('İlgilenen','Interested')
+      this.setNode(block[3])
+      this.$nextTick(() => {
+        const name = key === 'button' ? 'form.button' : 'form.options.' + key
+        const input = Array.from(this.$refs.fields.querySelectorAll('input,textarea'))
+          .find(el => el.getAttribute('x-model') === name || el.getAttribute('x-model.number') === name)
+        input?.focus({ preventScroll: true })
+        input?.scrollIntoView({ block: 'nearest' })
+      })
+    },
+    removeBlock(key) {
+      if (key === 'button') this.two = false
+      else if (key === 'choice') {
+        this.opts.choice = this.opts.answer = ''
+        this.branchB = false
+      } else if (key === 'track') this.opts.track = false
+      else this.opts[key] = key === 'delay' ? 0 : ''
+    },
+    swapPaths() {
+      const title = this.form.button, message = this.form.followup
+      this.form.button = this.opts.choice
+      this.form.followup = this.opts.answer
+      this.opts.choice = title
+      this.opts.answer = message
     },
     starter(kind) {
       const samples = {
@@ -1105,6 +1377,7 @@ function panel() {
       this.edit(draft)
     },
     edit(rule) {
+      this.dragging = ''
       this.form = rule
         ? { ...rule, options: { ...blank().options, ...rule.options }, active: !!rule.active }
         : blank()

@@ -62,8 +62,16 @@ Otomasyonları ad, tetikleyici kelime veya gönderi kimliğiyle ara. Düzenleyic
 
 - **Yanıtlanabilir** filtresi açık 24 saatlik konuşmaları gösterir. Kalan süre son gelen DM’den hesaplanır. STOP ve DURDUR gönderimi engeller.
 - **Kişiyi düzenle** bölümünden etiketleri, özel alanları veya otomasyon durumunu değiştirip kaydet. Kişi ve geçmiş silme işlemi ayrıca onay ister.
-- Arama ve filtreler açık sayfadaki en fazla 100 kişiyi kapsar. Kişi başına son 50 mesaj D1’de tutulur. Yeni mesajlar için yenile düğmesine bas.
+- Arama ve filtreler açık sayfadaki 100 kişiyi ve varsa sabitlenen konuşmayı kapsar. Kişi başına son 50 mesaj D1’de tutulur. Panel görünürken her 30 saniyede değişiklikleri kontrol eder. Zilden en son 20 okunmamış konuşmaya git. Kişiye tıklamak mesajları okundu olarak işaretler.
 - Yanıt taslakları kişi başına ayrılır. Sadece sekme belleğinde kalır ve sayfayı yeniden yüklediğinde kaybolur. [Google Sheets’e aktarım](docs/Sheets.md) isteğe bağlıdır.
+
+## v0.5.0 ile gelenler
+
+- **Genel bakış** ekranındaki bilgi simgesinden dört adımlı tura başla. Dönüşüm kartında bir otomasyon seç. Oranlar saklanan tüm verilere dayanır. Bu sürümden itibaren manuel DM, takip daveti, e-posta isteği ve hatırlatmalar toplam DM sayısına dahildir. Geçmiş sayılar geriye dönük tamamlanmaz.
+- **Otomasyonlar** bölümünde altı sektör örneğinden başla veya mevcut bir kuralı kopyala. Kopya kaydedilene kadar taslaktır ve başlangıçta duraklatılmıştır. Görsel akışa bir adım sürükle veya dokun. Adımlar motorun desteklediği sıraya yerleşir. İki düğmenin metin ve yanıtlarını sürükleyerek ya da ⇄ ile değiştir.
+- **Gelen kutusunda** 30 adede kadar hazır yanıt kaydet. `{username}` taslakta doldurulur. Göndermeden önce gözden geçir. Dahili notlar kişi düzenleme ekranında saklanır, mesajlara veya Sheets aktarımına eklenmez. Bildirimler yalnızca panel içinde gösterilir. İlk güncellemede eski mesajların okundu bilgisi bulunmadığı için okunmamış görünebilirler.
+- **Mesaj geçmişi → Gönderim sorunları** bölümündeki en son 30 hatayı ve 15 dakikadır bekleyen kayıtları incele. Instagram’dan sonucu kontrol et. Teslim edildi veya gönderilmedi seçimi yalnızca kaydı günceller. Belirsiz bir açılış, 24 saat sonra yeni bir yorumun işlenmesini engellemez. Aynı yorum tekrar gönderilmez.
+- **Yükseltme** sırasında D1 ve yönetici parolasını koru. İlk istek yeni tabloları otomatik ekler. Kurulu bir hesabın kimliği değiştirilemez. Başka hesap için ayrı Worker ve D1 kullan.
 
 ## Panel özellikleri
 

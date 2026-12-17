@@ -86,7 +86,7 @@ export async function saveAccount(env: Env, account: Account) {
   const value = await seal(env, legacy, account)
   await env.DB.batch([
     env.DB.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES ('account',?)").bind(value),
-    env.DB.prepare("DELETE FROM settings WHERE key='tested'"),
+    env.DB.prepare("DELETE FROM settings WHERE key IN ('tested','test_failed','monitor')"),
   ])
 }
 export async function readAccount(env: Env): Promise<Account | null> {

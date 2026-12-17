@@ -202,7 +202,9 @@ export const stats = (db: D1Database) =>
   db
     .prepare(
       `
-  SELECT COUNT(*) AS total,COUNT(CASE WHEN created_at>=unixepoch()-86400 THEN 1 END) AS today,
+  SELECT COUNT(*) + (SELECT count(*) FROM extra_sends) AS total,
+  COUNT(CASE WHEN created_at>=unixepoch()-86400 THEN 1 END) +
+  (SELECT count(*) FROM extra_sends WHERE created_at>=unixepoch()-86400) AS today,
   (SELECT COUNT(*) FROM automations WHERE active=1) AS active FROM sent_logs WHERE status='sent'
 `,
     )
@@ -213,8 +215,10 @@ export async function activity(db: D1Database) {
     .prepare(
       `
     SELECT date(created_at, 'unixepoch') AS day, COUNT(*) AS sent
-    FROM sent_logs
-    WHERE status='sent' AND created_at >= unixepoch('now','start of day','-29 days')
+    FROM (
+      SELECT created_at FROM sent_logs WHERE status='sent' AND created_at >= unixepoch('now','start of day','-29 days')
+      UNION ALL SELECT created_at FROM extra_sends WHERE created_at >= unixepoch('now','start of day','-29 days')
+    )
     GROUP BY day ORDER BY day
   `,
     )

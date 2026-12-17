@@ -141,6 +141,8 @@
       <symbol id="i-heart" viewBox="0 0 24 24">
         <path d="M12 21 3 12C-2 4 7 0 12 6c5-6 14-2 9 6Z" />
       </symbol>
+      <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 7h14l2 14H3L5 7Zm4 3V6a3 3 0 0 1 6 0v4"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 4 2 6 2 7H3c0-1 2-3 2-7Zm5 10q2 3 4 0"/></symbol>
       <symbol id="i-info" viewBox="0 0 24 24">
         <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.3" />
       </symbol>
@@ -372,6 +374,27 @@
             </div>
             <div class="inline end">
               <div class="tools">
+                <div class="bell-area" @click.outside="noticesOpen=false" @keydown.escape="noticesOpen=false">
+                  <button class="icon bell" @click="noticesOpen=!noticesOpen;if(noticesOpen)pollInbox(true)" :aria-expanded="noticesOpen" :aria-label="t('Bildirimler','Notifications')">
+                    <svg class="ic"><use href="#i-bell"/></svg><b x-show="alertCount" x-text="alertCount>9?'9+':alertCount"></b>
+                  </button>
+                  <div class="panel notices" x-show="noticesOpen">
+                    <div class="row"><h2 x-text="t('Bildirimler','Notifications')"></h2>
+                      <button class="icon" @click="noticesOpen=false" :aria-label="t('Kapat','Close')"><svg class="ic"><use href="#i-close"/></svg></button></div>
+                    <small role="status" x-text="syncError?t('Yenileme başarısız. Tekrar denenecek.','Refresh failed. Retrying soon.'):t('Panel açıkken 30 saniyede bir yenilenir.','Refreshes every 30 seconds while visible.')"></small>
+                    <p class="hint" x-show="!alertCount" x-text="t('Yeni bildirim yok.','You’re all caught up.')"></p>
+                    <template x-for="n in alerts.unread" :key="n.user_id">
+                      <button class="notice-row" @click="openAlert(n.user_id)">
+                        <svg class="ic"><use href="#i-chat"/></svg>
+                        <span x-text="contactName(n)"></span><b x-text="n.unread"></b>
+                      </button>
+                    </template>
+                    <button class="notice-row danger" x-show="alerts.problems.length" @click="go('logs')">
+                      <svg class="ic"><use href="#i-info"/></svg>
+                      <span x-text="t('Gönderim sorunları','Delivery issues')"></span><b x-text="alerts.problems.length"></b>
+                    </button>
+                  </div>
+                </div>
                 <button
                   class="icon"
                   @click="flipTheme"
@@ -400,8 +423,8 @@
                 <span class="account-info"
                   ><b x-text="state.tested?'@'+state.tested:'Instagram'"></b
                   ><small
-                    :class="{online:state.tested}"
-                    x-text="state.tested?t('Bağlı','Connected'):t('Kurulum bekliyor','Setup pending')"
+                    :class="{online:state.tested&&!state.attention}"
+                    x-text="state.tested&&state.attention?t('Kontrol et','Check setup'):state.tested?t('Bağlı','Connected'):t('Kurulum bekliyor','Setup pending')"
                   ></small></span
                 ><svg class="ic" aria-hidden="true"><use href="#i-chevron"></use></svg>
               </button>
@@ -430,6 +453,9 @@
                 <p x-show="tab==='mcp'">Remote MCP · Streamable HTTP</p>
               </div>
               <div class="inline" x-show="['home','rules','logs'].includes(tab)">
+                <button class="icon" x-show="tab==='home'" @click="tourStep(0)" :title="t('Panel turu','Dashboard tour')" :aria-label="t('Panel turu','Dashboard tour')">
+                  <svg class="ic"><use href="#i-info"/></svg>
+                </button>
                 <button
                   class="refresh"
                   :class="{wide:tab==='logs'}"
@@ -447,6 +473,20 @@
                 </button>
               </div>
             </div>
+            <template x-if="tourIndex>=0">
+              <div class="panel walkthrough row">
+                <div>
+                  <small x-text="t('Panel turu','Dashboard tour')+' · '+(tourIndex+1)+' / '+tour.length"></small>
+                  <h2 x-text="tour[tourIndex]?.[1]"></h2>
+                  <p x-text="tour[tourIndex]?.[2]"></p>
+                </div>
+                <div class="inline">
+                  <button class="link" @click="tourStep(-1)" x-text="t('Atla','Skip')"></button>
+                  <button x-show="tourIndex>0" :disabled="busy" @click="tourStep(tourIndex-1)" x-text="t('Geri','Back')"></button>
+                  <button class="primary" :disabled="busy" @click="tourStep(tourIndex+1)" x-text="tourIndex===tour.length-1?t('Bitir','Finish'):t('İleri','Next')"></button>
+                </div>
+              </div>
+            </template>
             <div x-show="!state.tested&&['home','rules'].includes(tab)" class="hint row">
               <span
                 ><span
@@ -548,12 +588,34 @@
                 </div>
               </div>
             </section>
+            <section class="panel conversion" x-show="tab==='home' && dashboard.rules.length">
+              <div class="row">
+                <h2 x-text="t('Otomasyon dönüşümleri','Automation conversions')"></h2>
+                <select class="mini" x-model="reportId" :aria-label="t('Otomasyon','Automation')">
+                  <option value="" x-text="t('Tüm otomasyonlar','All automations')"></option>
+                  <template x-for="r in dashboard.rules" :key="r.id"><option :value="r.id" x-text="r.name"></option></template>
+                </select>
+              </div>
+              <div class="conversion-grid">
+                <template x-for="(a,i) in conversions" :key="i">
+                  <div>
+                    <small x-text="a[0]"></small>
+                    <div class="row"><strong x-text="number(a[1])"></strong>
+                      <span x-show="i>0" x-text="a[2]?Math.round(100*a[1]/a[2])+'%':'—'"></span>
+                    </div>
+                    <div class="rate"><i :style="{width:(a[2]?Math.min(100,100*a[1]/a[2]):0)+'%'}"></i></div>
+                  </div>
+                </template>
+              </div>
+              <small x-text="t('Kayıtlı tüm dönemler · Yanıt oranı açılış DM’lerine, tıklama oranı izlenen bağlantılara göre hesaplanır.','All retained history · Reply rates use opening DMs. Click rates use tracked links.')"></small>
+            </section>
             <section x-show="tab==='inbox'" class="stack mailbox" x-init="watchMailbox($el)">
-              <div class="panel inset mail-grid" :class="{'show-profile':profileOpen,'view-chat':viewing && person}">
+              <div class="panel inset mail-grid" :class="{'show-profile':profileOpen,'view-chat':viewing && chatVisible}">
                 <div class="list-side">
                   <div class="row mail-head">
                     <h3 x-text="t('Konuşmalar','Conversations')"></h3>
                     <small class="mail-count" x-text="people.length"></small>
+                    <button class="unread-filter" :aria-pressed="inboxFilter==='unread'" @click="inboxFilter=inboxFilter==='unread'?'all':'unread'" x-text="t('Okunmamış','Unread')"></button>
                     <button class="icon" :disabled="busy" @click="go('inbox')" :aria-label="t('Yenile','Refresh')" :title="t('Yenile','Refresh')">
                       <svg class="ic"><use href="#i-refresh" /></svg>
                     </button>
@@ -574,6 +636,7 @@
                         <span class="person-preview">
                           <span class="row">
                             <b x-text="p.username||p.user_id"></b>
+                            <b class="unread-count" x-show="p.unread" x-text="p.unread"></b>
                             <small x-text="p.last_at?contactTime(p.last_at):''"></small>
                           </span>
                           <span class="snippet">
@@ -590,26 +653,26 @@
                       <button x-show="inbox.length" class="link" @click="query='';inboxFilter='all'" x-text="t('Filtreleri temizle','Clear filters')"></button>
                     </div>
                   </div>
-                  <div class="row mail-pages" x-show="offset||inbox.length===100">
+                  <div class="row mail-pages" x-show="offset||inbox.length>=100">
                     <button class="icon" :disabled="!offset||busy" @click="run(()=>loadPeople(offset-100))" :aria-label="t('Önceki','Previous')">
                       <svg class="ic"><use href="#i-back" /></svg>
                     </button>
                     <small x-text="t('Sayfa ','Page ')+(offset/100+1)"></small>
-                    <button class="icon" :disabled="inbox.length!==100||busy" @click="run(()=>loadPeople(offset+100))" :aria-label="t('Sonraki','Next')">
+                    <button class="icon" :disabled="inbox.length<100||busy" @click="run(()=>loadPeople(offset+100))" :aria-label="t('Sonraki','Next')">
                       <svg class="ic"><use href="#i-arrow" /></svg>
                     </button>
                   </div>
                 </div>
-                <div class="mail-empty welcome" x-show="!person">
+                <div class="mail-empty welcome" x-show="!chatVisible">
                   <i class="badge"><svg class="ic"><use href="#i-chat" /></svg></i>
                   <h2 x-text="t('Instagram mesajların','Your Instagram messages')"></h2>
-                  <p x-text="t('İlk konuşman başladığında mesajlar burada görünecek.','Messages will appear here after your first conversation.')"></p>
+                  <p x-text="inbox.length?t('Listeden bir konuşma seç.','Choose a conversation.'):t('İlk konuşman başladığında mesajlar burada görünecek.','Messages will appear here after your first conversation.')"></p>
                 </div>
-                <template x-for="contact in (person ? [person] : [])" :key="contact.user_id">
+                <template x-for="contact in (chatVisible ? [person] : [])" :key="contact.user_id">
                   <div class="mail-content">
                     <div class="thread-side">
                       <div class="chat-heading">
-                        <button class="icon mail-back" @click="viewing=false" :aria-label="t('Konuşmalara dön','Back to conversations')">
+                        <button class="icon mail-back" @click="viewing=false;profileChoice=false" :aria-label="t('Konuşmalara dön','Back to conversations')">
                           <svg class="ic"><use href="#i-back" /></svg>
                         </button>
                         <span class="portrait" :data-hue="Number(contact.user_id.slice(-2))%5" x-text="initials(contact)" aria-hidden="true"></span>
@@ -639,17 +702,29 @@
                           </div>
                         </template>
                       </div>
-                      <div class="reply-box">
+                      <div class="reply-box" @keydown.escape="snippetsOpen=false">
+                        <div class="panel snippet-box" x-show="snippetsOpen&&canSend">
+                          <div class="row"><b x-text="t('Hazır yanıtlar','Saved replies')"></b><button class="icon" @click="snippetsOpen=false" :aria-label="t('Kapat','Close')"><svg class="ic"><use href="#i-close"/></svg></button></div>
+                          <template x-for="(text,i) in snippets" :key="i">
+                            <div class="inline">
+                              <button class="snippet-text" @click="insertSnippet(text)" x-text="text"></button>
+                              <button class="icon danger" :aria-label="t('Yanıtı sil','Delete reply')" @click="if(confirm(t('Hazır yanıt silinsin mi?','Delete saved reply?')))saveSnippets(snippets.filter((_,j)=>j!==i))"><svg class="ic"><use href="#i-trash"/></svg></button>
+                            </div>
+                          </template>
+                          <textarea maxlength="1000" rows="2" x-model="newSnippet" :placeholder="t('Merhaba {username}, nasıl yardımcı olabilirim?','Hi {username}, how can I help?')"></textarea>
+                          <button :disabled="!newSnippet.trim()||busy||snippets.length>=30" @click="saveSnippets([...snippets,newSnippet])" x-text="t('Yanıtı kaydet','Save reply')"></button>
+                        </div>
                         <div class="reply-state" :class="canSend?'available':contact.stopped?'opted-out':''">
                           <svg class="ic"><use :href="canSend?'#i-clock':'#i-lock'" /></svg>
                           <span x-text="replyStatus"></span>
                         </div>
                         <form x-show="canSend" @submit.prevent="personAction(true)" class="compose">
-                          <textarea x-model="drafts[contact.user_id]" rows="2" maxlength="1000" required
+                          <textarea x-ref="reply" x-model="drafts[contact.user_id]" rows="2" maxlength="1000" required
                             :disabled="busy||!canSend" :aria-label="t('Yanıt yaz','Write a reply')" :placeholder="t('Yanıt yaz…','Write a reply…')"></textarea>
                           <div class="row">
+                            <button type="button" class="link quick-button" @click="snippetsOpen=!snippetsOpen" :aria-expanded="snippetsOpen"><svg class="ic"><use href="#i-bolt"/></svg><span x-text="t('Hazır yanıt','Quick reply')"></span></button>
                             <small x-text="(drafts[contact.user_id]||'').length+' / 1000'"></small>
-                            <button class="primary" :disabled="!canSend||busy||!drafts[contact.user_id]?.trim()">
+                            <button class="primary" :disabled="!canSend||busy||!drafts[contact.user_id]?.trim()||drafts[contact.user_id]?.length>1000">
                               <span x-text="t('Gönder','Send')"></span>
                               <svg class="ic"><use href="#i-send" /></svg>
                             </button>
@@ -683,12 +758,14 @@
                           </div>
                         </div>
                         <div x-show="contact.fields"><small x-text="t('Özel alanlar','Custom fields')"></small><span class="custom-data" x-text="contact.fields"></span></div>
+                        <div x-show="contact.note"><small x-text="t('Dahili not','Internal note')"></small><span class="custom-data" x-text="contact.note"></span></div>
                         <button @click="editContact()"><svg class="ic"><use href="#i-edit" /></svg><span x-text="t('Kişiyi düzenle','Edit contact')"></span></button>
                       </div>
                       <form class="profile-data" x-show="editingContact" @submit.prevent="personAction()">
                         <button type="button" role="switch" :aria-checked="!!contactForm.paused" :disabled="!!contact.stopped" @click="contactForm.paused=!contactForm.paused">
                           <span class="switch"></span><span x-text="t('Otomasyonları duraklat','Pause automations')"></span>
                         </button>
+                        <label><span x-text="t('Dahili not · yalnızca panelde','Internal note · dashboard only')"></span><textarea x-model="contactForm.note" maxlength="2000"></textarea></label>
                         <label><span x-text="t('Etiketler · virgülle ayır','Tags · comma separated')"></span><input x-model="contactForm.tags" maxlength="500" /></label>
                         <label><span x-text="t('Özel alanlar · her satıra anahtar=değer','Fields · one key=value per line')"></span><textarea x-model="contactForm.fields" maxlength="1000"></textarea></label>
                         <div class="inline">
@@ -750,6 +827,17 @@
                 ><button @click="starter('book')" x-text="t('Randevu','Appointments')"></button>
               </div>
             </section>
+            <details class="panel sector-list" x-show="tab==='rules'">
+              <summary x-text="t('Sektör şablonları · 6 örnek','Industry templates · 6 examples')"></summary>
+              <div class="sector-grid">
+                <template x-for="s in sectors" :key="s[0]">
+                  <button @click="useTemplate(s)">
+                    <i class="badge"><svg class="ic"><use :href="'#i-'+s[0]"/></svg></i>
+                    <span><b x-text="s[1]"></b><small x-text="s[2]"></small></span>
+                  </button>
+                </template>
+              </div>
+            </details>
             <section class="panel extensions" x-show="tab==='rules'">
               <details>
                 <summary x-text="t('Meta araçları','Meta tools')"></summary>
@@ -831,6 +919,7 @@
                       <span class="switch"></span
                       ><span x-text="rule.active?t('Aktif','Active'):t('Duraklatıldı','Paused')"></span>
                     </button>
+                    <button class="icon copy-rule" @click="duplicate(rule)" :aria-label="t('Kopyala','Duplicate')" :title="t('Duraklatılmış kopya oluştur','Create paused copy')"><svg class="ic"><use href="#i-copy"/></svg></button>
                     <button @click="edit(rule)">
                       <svg class="ic" aria-hidden="true"><use href="#i-edit"></use></svg
                       ><span x-text="t('Düzenle','Edit')"></span>
@@ -861,6 +950,22 @@
                   ><span x-text="t('Otomasyon oluştur','Create automation')"></span>
                 </button>
               </div>
+            </section>
+            <section class="panel recovery" x-show="tab==='logs'&&alerts.problems.length">
+              <h2 x-text="t('Gönderim sorunları','Delivery issues')"></h2>
+              <p x-text="t('Sonucu 15 dakikadır belirsiz olan gönderimleri Instagram’dan kontrol et. Buradaki işlemler yalnızca kaydı değiştirir. Aynı DM tekrar gönderilmez.','Check Instagram for deliveries pending for 15 minutes. These actions only update records and never resend a DM.')"></p>
+              <template x-for="issue in alerts.problems" :key="issue.id">
+                <div class="row issue">
+                  <div><b x-text="issue.automation_name+' · #'+issue.id+(issue.username?' · @'+issue.username:'')"></b>
+                    <p x-text="stamp(issue.created_at)+' · '+(issue.error||t('Sonuç bilinmiyor','Outcome unknown'))"></p>
+                  </div>
+                  <div class="inline" x-show="issue.status==='pending'">
+                    <button :disabled="busy" @click="resolveIssue(issue,'sent')" x-text="t('Teslim edildi','Delivered')"></button>
+                    <button :disabled="busy" @click="resolveIssue(issue,'error')" x-text="t('Gönderilmedi','Not sent')"></button>
+                  </div>
+                  <button :disabled="busy" x-show="issue.status==='error'" @click="resolveIssue(issue,'dismiss')" x-text="t('İncelendi','Reviewed')"></button>
+                </div>
+              </template>
             </section>
             <section class="panel inset hooks" x-show="tab==='logs'">
               <div class="block-heading">
@@ -1542,6 +1647,42 @@
                   :placeholder="t('Örn. Ürün kataloğu','e.g. Product catalog')"
                   required
               /></label>
+              <details class="canvas-tools" open>
+                <summary x-text="t('Görsel akış','Visual flow')"></summary>
+                <p x-text="t('Bir adımı akışa sürükle veya dokun. Adımlar çalışma sırasına yerleşir.','Drag a step into the flow or tap it. Steps snap into execution order.')"></p>
+                <div class="palette">
+                  <template x-for="b in blocks" :key="b[0]">
+                    <button type="button" draggable="true" :class="{selected:b[4]}"
+                      @dragstart="dragging=b[0];$event.dataTransfer.setData('text/plain',b[0])" @dragend="dragging=''"
+                      @click="applyBlock(b[0])">
+                      <svg class="ic"><use :href="'#i-'+b[2]"/></svg><span x-text="b[1]"></span>
+                    </button>
+                  </template>
+                </div>
+                <div class="flow-drop" :class="{dragging}" @dragover.prevent @drop.prevent="if(dragging)applyBlock(dragging)">
+                  <button type="button" @click="setNode(1)" x-text="triggers[opts.trigger]"></button>
+                  <button type="button" @click="setNode(2)" x-text="t('Açılış DM','Opening DM')"></button>
+                  <template x-for="b in blocks.filter(b=>b[4]&&b[0]!=='reminder')" :key="b[0]">
+                    <div class="block-pill">
+                      <button type="button" @click="applyBlock(b[0])" x-text="b[1]"></button>
+                      <button type="button" :aria-label="t('Kaldır','Remove')+' '+b[1]" @click="removeBlock(b[0])">×</button>
+                    </div>
+                  </template>
+                  <button type="button" class="final-step" x-show="two" @click="branchB=false;setNode(3)" x-text="t('İkinci DM','Follow-up DM')"></button>
+                  <div class="block-pill" x-show="two&&opts.track&&opts.reminder">
+                    <button type="button" @click="applyBlock('reminder')" x-text="t('Hatırlatma','Reminder')"></button>
+                    <button type="button" :aria-label="t('Hatırlatmayı kaldır','Remove reminder')" @click="removeBlock('reminder')">×</button>
+                  </div>
+                  <small x-show="!blocks.some(b=>b[4])||dragging" x-text="t('+ Buraya bırak','+ Drop here')"></small>
+                </div>
+                <div class="path-pair" x-show="two&&opts.choice">
+                  <template x-for="(label,i) in [form.button,opts.choice]" :key="i">
+                    <button type="button" draggable="true" @dragstart="dragging='path'+i;$event.dataTransfer.setData('text/plain',dragging)" @dragend="dragging=''"
+                      @dragover.prevent @drop.prevent="if(dragging==='path'+(1-i))swapPaths();dragging=''" @click="branchB=!!i;setNode(3)" x-text="(i?'B · ':'A · ')+(label||'…')"></button>
+                  </template>
+                  <button type="button" @click="swapPaths()" :title="t('Yolları değiştir','Swap paths')" :aria-label="t('Yolları değiştir','Swap paths')">⇄</button>
+                </div>
+              </details>
               <div class="path">
                 <section class="flow-node" data-node="1" :class="{expanded:node===1}">
                   <button type="button" class="node-title" @click="setNode(1)" :aria-expanded="node===1">
@@ -2024,6 +2165,7 @@
             </div>
           </div>
           <div role="alert" class="feedback error" x-show="notice&&failed" x-text="notice"></div>
+          <p role="alert" class="feedback error" x-show="notice&&failed" x-text="notice"></p>
           <div class="row dialog-bottom">
             <label class="check"
               ><input type="checkbox" x-model="form.active" /><span x-text="t('Aktif','Active')"></span

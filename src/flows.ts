@@ -70,7 +70,8 @@ async function deliver(
   trace.rule = l.automation_id
   let error = null
   try {
-    if (!(await allowed(ctx.db, l))) error = 'Paused / STOP'
+    if (expires && expires <= now()) error = 'Expired'
+    else if (!(await allowed(ctx.db, l))) error = 'Paused / STOP'
     else
       await transmit(
         ctx.auth,
@@ -115,7 +116,7 @@ export async function startFlow(
       THEN ?||':'||? ELSE ? END,?,1,?,?
     WHERE NOT EXISTS(SELECT 1 FROM opt_outs WHERE user_id=?)
     AND NOT EXISTS(SELECT 1 FROM deliveries WHERE recipient=? AND automation_id=? AND step=1
-      AND (status='pending' OR (status='sent' AND (?=0 OR created_at>unixepoch()-?))))
+      AND ((status='pending' AND created_at>unixepoch()-86400) OR (status='sent' AND (?=0 OR created_at>unixepoch()-?))))
     RETURNING *`,
     )
     .bind(
@@ -237,7 +238,7 @@ async function advance(ctx: Session, l: Flow, trace: Detail) {
         [{ title: o.retry, payload: l.payload + '_retry' }],
         trace,
       )
-      await remember(db, l.user_id, 'auto', o.gate)
+      await remember(db, l.user_id, 'auto', o.gate, undefined, 'gate')
       return 'invited'
     }
     if (!passes) return state
@@ -258,7 +259,7 @@ async function advance(ctx: Session, l: Flow, trace: Detail) {
     ])
     if (!(await allowed(db, l))) return 'paused'
     await transmit(auth, { id: l.user_id }, prompt, [], trace)
-    await remember(db, l.user_id, 'auto', prompt)
+    await remember(db, l.user_id, 'auto', prompt, undefined, 'email')
     return 'email'
   }
   if (o.delay) {
@@ -319,6 +320,7 @@ export async function continueFlow(
     .bind(branch, instant + 86400, l.id, expected)
     .first()
   if (!claimed) return 'no_reply'
+  l.expires = instant + 86400
   if (expected === 'open') l.branch = branch
   try {
     const data = {
@@ -389,7 +391,7 @@ export async function runJobs(env: Env, origin: string) {
           continue
         await transmit(auth, { id: l.user_id }, text)
         await db.prepare("UPDATE journeys SET stage='reminded' WHERE opening=?").bind(l.id).run()
-        await remember(db, l.user_id, 'auto', text)
+        await remember(db, l.user_id, 'auto', text, undefined, 'reminder')
       }
     } catch (e) {
       await errorNote(db, job.opening, e)

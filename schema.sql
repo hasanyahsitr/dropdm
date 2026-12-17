@@ -113,3 +113,25 @@ CREATE TABLE IF NOT EXISTS daily_usage (
   writes INTEGER NOT NULL,
   bytes INTEGER NOT NULL
 );
+
+-- UI state and additional messages are independent of the 50-message history.
+CREATE TABLE IF NOT EXISTS contact_info (
+  user_id TEXT PRIMARY KEY,
+  read_id INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS extra_sends (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX IF NOT EXISTS extra_time ON extra_sends(created_at);
+CREATE INDEX IF NOT EXISTS extra_user ON extra_sends(user_id);
+CREATE TABLE IF NOT EXISTS inbox_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reviewed_errors (
+  log_id INTEGER PRIMARY KEY
+);

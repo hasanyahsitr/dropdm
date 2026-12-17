@@ -67,7 +67,6 @@ export async function testConnection(env: Env, auth: Account, url: string) {
     type,
     subscribed = false,
     error
-  if (verified) await env.DB.prepare("DELETE FROM settings WHERE key='tested'").run()
   try {
     const instagram = usesInstagramGraph(auth)
     const profile = await graph(
@@ -92,6 +91,7 @@ export async function testConnection(env: Env, auth: Account, url: string) {
   } catch (e) {
     error = describe(e)
   }
+  if (verified) await set(env.DB, 'test_failed', subscribed && !error ? '0' : '1')
   return { username, type, verified, subscribed, error, ok: verified && subscribed && !error }
 }
 

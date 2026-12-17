@@ -28,7 +28,7 @@ export function start(measure = false) {
       outboundService: async (req) => {
         const url = new URL(req.url)
         if (url.href === 'https://raw.githubusercontent.com/hasanyahsitr/dropdm/main/package.json')
-          return Response.json({ version: '0.4.1' })
+          return Response.json({ version: '0.5.1' })
         if (url.hostname === 'hook.example') {
           external.hooks.push({
             raw: await req.text(),

@@ -87,7 +87,7 @@ const comment = (id, user = '77', text = 'İŞIĞI GÖRÜNÇ', media = '42') => 
   ],
 })
 const dm = (id, text, payload) => ({
-  messaging: [{ sender: { id }, message: { text, quick_reply: { payload } } }],
+  messaging: [{ sender: { id }, timestamp: Date.now(), message: { text, quick_reply: { payload } } }],
 })
 async function event(entry, sign = secret) {
   const body = { object: 'instagram', entry: [{ id: '123', ...entry }] }
@@ -419,12 +419,10 @@ test('Other token prefixes use Facebook Graph and blank tokens are rejected', as
   assert.equal((await api('test', 'POST', {})).ok, true)
 })
 
-test('Instagram profile ID mismatch blocks subscription', async () => {
-  await api('account', 'POST', { account: '999', token: mockToken, secret })
-  const result = await api('test', 'POST', {})
-  assert.equal(result.ok, false)
-  assert.equal(result.subscribed, false)
-  assert.equal(result.error, 'Instagram Account ID mismatch')
+test('A configured installation cannot mix the data of two Instagram accounts', async () => {
+  const before = await api('state')
+  await api('account', 'POST', { account: '999', token: mockToken, secret }, 409)
+  assert.deepEqual(await api('state'), before)
 })
 
 const latest = async () => (await api('dashboard')).webhooks[0]
@@ -915,6 +913,7 @@ test('A Worker address change keeps previous verification, account, history and 
   assert.equal((await api('test', 'POST', {})).verified, false)
   assert.deepEqual(await snapshot(), baseline)
   assert.equal((await api('dashboard')).stats.total, logs)
+  await db.prepare("UPDATE settings SET value=? WHERE key='verified'").bind(base+'/webhook').run()
 })
 
 for (const [provider, path, user, answer] of [
@@ -984,7 +983,7 @@ test('v0.4 health, read-only profile probe, quota alert, token alarm and release
     alerts: true,
   })
   const health = await api('system')
-  assert.equal(health.version, '0.4.0')
+  assert.equal(health.version, '0.5.0')
   assert.ok(health.usage.writes > 0)
   assert.equal(health.retention, 0)
   assert.equal((await api('system/version')).newer, true)
@@ -1096,4 +1095,129 @@ test('Catalog lookup keeps saved keys scoped and never reflects error details', 
   })
   assert.equal((await api('services')).ai.key, '')
   assert.equal((await api('services')).ai.model, 'gpt-4.1-mini')
+})
+
+test('v0.5 stale reservations release only fresh comments and never replay the original', async () => {
+  const rule = await create({ repeat_hours: 1 }, { keywords: 'RESV500' })
+  const insert = async (source, age) => db.prepare(
+    "INSERT INTO sent_logs(automation_id,automation_name,comment_id,user_id,username,step,created_at) VALUES(?,'recovery',?,?, 'demo',1,unixepoch()-?) RETURNING id",
+  ).bind(rule.id, source, source, age).first('id')
+  const id = await insert('51001', 90000)
+  const fresh = await insert('51002', 1)
+  const before = calls.length
+  assert.equal(await emit(comment('51001','51001','RESV500')), 'duplicate')
+  assert.equal(await emit(comment('51005','51002','RESV500')), 'duplicate')
+  assert.equal(await emit(comment('51006','51001','RESV500')), 'sent')
+  assert.equal(calls.length, before+1)
+  const feed = await api('notifications')
+  assert.ok(feed.problems.some(p => p.id === id))
+  assert.ok(!feed.problems.some(p => p.id === fresh))
+  await api('resolve/'+fresh,'POST',{ action:'sent' },400)
+  await api('resolve/'+id,'POST',{ action:'error' })
+  await api('resolve/'+id,'POST',{ action:'dismiss' })
+  assert.ok(!(await api('notifications')).problems.some(p => p.id === id))
+  assert.equal(calls.length, before+1)
+})
+
+test('v0.5 missing or future DM timestamps cannot open a reply window, STOP still wins', async () => {
+  for (const timestamp of [undefined, null, 0, 'bad', Date.now()+120000]) {
+    assert.equal(await emit(inbound('52001',{timestamp,message:{text:'FİYAT'}})), 'invalid_time')
+  }
+  await api('contacts/52001','POST',{text:'manual'},400)
+  const stop = { sender:{id:'52002'},message:{text:'STOP',mid:'stop52002'} }
+  assert.equal(await emit({messaging:[stop]}),'stop')
+  assert.equal((await api('contacts?user=52002'))[0].stopped,1)
+  await api('contacts/52002','POST',{text:'manual'},400)
+})
+
+test('v0.5 signup can be interrupted by a DM keyword without storing an address', async () => {
+  await create({trigger:'dm',email:'Newsletter'}, { ...twoStep, keywords:'JOIN53' })
+  await create({trigger:'dm'}, { keywords:'COST53',opening:'Pricing details' })
+  assert.equal(await emit(dm('53001','JOIN53')), 'sent')
+  assert.equal(await emit(dm('53001','Send',calls.at(-1).message.quick_replies[0].payload)), 'email')
+  assert.equal(await emit(dm('53001','COST53')), 'sent')
+  assert.equal(calls.at(-1).message.text,'Pricing details')
+  assert.equal((await api('contacts?user=53001'))[0].email,null)
+})
+
+test('v0.5 manual activity, read cursor, partial edits, private notes and saved replies', async () => {
+  const user = '54001'
+  const contact = async () => (await api('contacts?user='+user))[0]
+  const path = 'contacts/'+user
+  await emit(dm(user,'COST53'))
+  const first = await contact()
+  assert.equal(first.unread,1)
+  const pulse = (await api('notifications')).pulse
+  assert.equal((await api('notifications?since='+pulse)).unchanged,true)
+  await emit(dm(user,'hello'))
+  await api('read/'+user,'POST',{ id:first.last_id })
+  assert.equal((await contact()).unread,1)
+  await api('read/'+user,'POST',{ id:(await contact()).last_id })
+  assert.equal((await contact()).unread,0)
+  const before = (await api('dashboard')).stats
+  await api(path,'POST',{text:'manual'})
+  const after = await api('dashboard')
+  assert.equal(after.stats.total, before.total+1)
+  assert.equal(after.stats.today, before.today+1)
+  assert.equal((await api('contacts'))[0].user_id,user)
+  await api(path,'PATCH',{tags:'lead'})
+  await api(path,'PATCH',{tags:'lost',original:{tags:''}},409)
+  await api(path,'PATCH',{paused:true,note:'internal only'})
+  assert.equal((await contact()).tags,'lead')
+  assert.equal((await contact()).note,'internal only')
+  assert.ok(!(await api(path)).some(m=>m.content==='internal only'))
+  await api('snippets','PUT',{items:['Welcome {username}']})
+  assert.deepEqual(await api('snippets'),['Welcome {username}'])
+  await api('snippets','PUT',{items:Array(31).fill('x')},400)
+  await api(path,'DELETE',{confirm:user})
+  for (const table of ['extra_sends','contact_info']) {
+    assert.equal(await db.prepare('SELECT count(*) AS n FROM '+table+' WHERE user_id=?').bind(user).first('n'),0)
+  }
+})
+
+test('v0.5 failed check preserves the previous successful setup but a different host is not connected', async () => {
+  assert.equal((await api('test','POST',{})).ok,true)
+  external.tokenFailed = true
+  try {
+    assert.equal((await api('test','POST',{})).ok,false)
+    const state = await api('state')
+    assert.ok(state.tested)
+    assert.equal(state.attention,true)
+  } finally { external.tokenFailed = false }
+  await db.prepare("UPDATE settings SET value='https://other.test/webhook' WHERE key='verified'").run()
+  const state = await api('state')
+  assert.equal(state.previousWebhook,true)
+  assert.equal(state.tested,null)
+  await db.prepare("UPDATE settings SET value=? WHERE key='verified'").bind(base+'/webhook').run()
+  assert.equal((await api('test','POST',{})).ok,true)
+})
+
+test('v0.5 UI hides filtered chats, sends only edits, and duplicates paused with independent options', async () => {
+  const ui = runInNewContext(readFileSync('src/ui/app.client','utf8')+'\npanel()',{
+    document:{documentElement:{dataset:{}}},location:{pathname:'/',origin:base},
+    localStorage:{getItem:()=>null},matchMedia:()=>({matches:false})
+  })
+  ui.person = { user_id:'1',username:'Ada',tags:'',paused:0,fields:'' }
+  ui.inbox = [ui.person, {user_id:'2',username:'Deniz'}]
+  ui.query = 'deniz'
+  assert.equal(ui.chatVisible,false)
+  ui.query = ''
+  ui.editContact()
+  ui.person.tags = 'lead'
+  ui.contactForm.paused = true
+  let patch
+  ui.api = async (path,method,body) => { patch = body }
+  ui.loadPeople = async () => {}
+  ui.toast = () => {}
+  await ui.personAction()
+  assert.equal(patch.paused,true)
+  assert.ok(!('tags' in patch))
+  const rule = { id:1, name:'Example',active:1,options:{trigger:'dm'} }
+  ui.$refs = {editor:{showModal(){}},fields:{}}
+  ui.loadPosts = () => {}
+  ui.duplicate(rule)
+  assert.equal(ui.form.active,false)
+  assert.equal(ui.form.id,undefined)
+  ui.form.options.trigger = 'story'
+  assert.equal(rule.options.trigger,'dm')
 })

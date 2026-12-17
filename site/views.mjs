@@ -45,7 +45,7 @@ ${ext(repo, i('github') + 'GitHub' + i('up'), 'gh')}
 </div></header>
 <main>${body}</main>
 <footer><div class="wrap"><div class="row"><a class="brand" href="${home}">${mark}</a><div class="footlinks"><a href="${url(lang, true)}">${t('Gizlilik', 'Privacy')}</a>${ext(repo + '/blob/main/LICENSE', t('MIT lisansı', 'MIT license'))}${ext(repo, 'GitHub')}${ext(sponsors, i('heart') + ' GitHub Sponsors', 'support')}</div></div>
-<div class="fine"><small>${t('', 'Open source by ')}<strong>${ext('https://github.com/hasanyahsitr', 'Hasan Yahşi')}</strong>${t(' tarafından açık kaynak olarak geliştirildi.', '.')}</small><small>${ext('https://aeonavis.com', 'Aeonavis')} · DropDM v0.4.0</small></div></div></footer></body></html>`
+<div class="fine"><small>${t('', 'Open source by ')}<strong>${ext('https://github.com/hasanyahsitr', 'Hasan Yahşi')}</strong>${t(' tarafından açık kaynak olarak geliştirildi.', '.')}</small><small>${ext('https://aeonavis.com', 'Aeonavis')} · DropDM v0.5.0</small></div></div></footer></body></html>`
 }
 
 export function landing(lang) {
@@ -114,10 +114,19 @@ ${[
 ${useCases(t)}
 ${capacity(t, ext)}
 <section class="wrap section" id="updates">
-<div class="eyebrow">DropDM v0.4.0</div>
+<div class="eyebrow">DropDM v0.5.0</div>
 <h2>${t('Panelde <em>neler yeni?</em>', 'What’s new <em>in the dashboard?</em>')}</h2>
 <div class="steps">
 ${[
+  [t('Gelen kutusu ve bildirimler','Inbox and notifications'),
+   t('Panel görünürken gelen kutusu 30 saniyede bir güncellenir. Zilden okunmamış konuşmaları aç. Kişi kartına dahili not ekle ve hazır yanıtları göndermeden önce düzenle.',
+     'Your visible dashboard refreshes every 30 seconds. Open unread chats from the bell, keep internal notes on contacts and edit saved replies before sending.')],
+  [t('Görsel editör ve dönüşümler','Visual editor and conversions'),
+   t('Altı sektör şablonundan birini seç, akışa adım sürükle veya dokun. İki yanıt yolunun yerini değiştir. Kopyalar duraklatılmış olarak açılır. Genel bakıştan otomasyon bazında yanıt ve tıklama oranlarını incele.',
+     'Choose one of six industry templates. Drag or tap steps into a flow and swap two reply paths. Copies start paused. Compare replies and click rates by automation on the overview.')],
+  [t('Gönderim sorunları','Delivery issues'),
+   t('15 dakika sonuç alınamayan gönderimleri Instagram’da kontrol et, ardından mesaj geçmişinden sonucu işaretle. Bu işlem aynı DM’i yeniden göndermez.',
+     'Check deliveries pending for 15 minutes in Instagram, then record the outcome in message history. This never resends the DM.')],
   [t('Tekrar gönderimi ve güvenli deneme','Repeat rules and safe retries'),
    t('Aynı kişi yeni bir yorum veya mesaj gönderirse otomasyonun kaç saat sonra yeniden çalışabileceğini seç. Varsayılan tek gönderim korunur. Bir hata yeni bir yorumu engellemez. Meta kısa süreli 429 hatası verirse açılış ve son DM bir kez daha denenebilir. Belirsiz teslimatlarda ikinci mesaj gönderilmez.',
      'Choose when a new comment or message may trigger the same flow again. Once remains the default. A failed send no longer blocks a new comment. Opening and final DMs can retry once on a short Meta 429 rejection. Ambiguous deliveries are never replayed.')],

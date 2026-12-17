@@ -3,7 +3,7 @@ import { getSignedCookie, setSignedCookie, deleteCookie } from 'hono/cookie'
 import { type App, init, get, set, random, digest, equal, saveAccount, readAccount } from './storage'
 import { activity, field, Invalid, list, logs, numeric, save, stats, toggle } from './automations'
 import { testConnection, graph, media, describe } from './graph'
-import { contacts, editContact, manual, thread, sheets, insights } from './contacts'
+import { contacts, editContact, manual, thread, sheets, insights, valid } from './contacts'
 import { configure, dispatcher, masked, readConfig, testService } from './integrations'
 import { runJobs } from './flows'
 import { listModels } from './models'
@@ -110,12 +110,14 @@ app.get('/api/state', async (c) => {
   const db = c.env.DB
   const account = await readAccount(c.env)
   const verified = await get(db, 'verified')
+  const monitor = await get(db, 'monitor')
   return c.json({
+    attention: (await get(db, 'test_failed')) === '1' || (!!monitor && JSON.parse(monitor).status !== 'ok'),
     account: account?.account,
     verify: await get(db, 'verify_token'),
     webhook: hook(c),
     previousWebhook: !!account && !!verified && verified !== hook(c),
-    tested: account && (await get(db, 'tested')),
+    tested: account && verified === hook(c) ? await get(db, 'tested') : null,
     hasKey: !!(await get(db, 'mcp_hash')),
   })
 })
@@ -123,7 +125,13 @@ app.post('/api/account', async (c) => {
   const body = await input(c)
   const account = field(body.account, 40)
   if (!/^\d+$/.test(account)) throw new Invalid()
-  if ((await get(c.env.DB, 'account')) && !(await readAccount(c.env))) throw new Invalid()
+  const db = c.env.DB
+  const current = await readAccount(c.env)
+  if (!current && await get(db, 'account')) throw new Invalid()
+  // Permit correction of a mistyped ID during onboarding, never mix two accounts' history.
+  if (current && current.account !== account && await db.prepare(
+    "SELECT 1 WHERE EXISTS(SELECT 1 FROM settings WHERE key='tested') OR EXISTS(SELECT 1 FROM contacts) OR EXISTS(SELECT 1 FROM sent_logs) OR EXISTS(SELECT 1 FROM opt_outs) OR EXISTS(SELECT 1 FROM automations)",
+  ).first()) return c.json({ error: 'account_locked' }, 409)
   await saveAccount(c.env, { account, token: field(body.token, 4096), secret: field(body.secret, 512) })
   return c.json({ ok: true })
 })
@@ -211,18 +219,82 @@ app.post('/api/integrations', async (c) => {
     return c.json({ error: describe(e) }, 502)
   }
 })
+app.get('/api/notifications', async (c) => {
+  const db = c.env.DB
+  // Skip full history scans while a visible panel is idle. Reconcile other tabs periodically.
+  const pulse = await db.prepare(`SELECT coalesce((SELECT max(id) FROM inbox),0) || '.' ||
+    coalesce((SELECT max(id) FROM sent_logs),0) || '.' ||
+    coalesce((SELECT max(id) FROM sent_logs WHERE status='error'),0) || '.' ||
+    (unixepoch()/300) AS revision`).first<string>('revision')
+  if (pulse && c.req.query('since') === pulse) return c.json({ unchanged: true })
+  const unread = await db.prepare(`SELECT i.user_id, c.username, max(i.id) AS latest, count(*) AS unread
+    FROM inbox i JOIN contacts c USING(user_id) LEFT JOIN contact_info n USING(user_id)
+    WHERE i.direction='in' AND i.id>coalesce(n.read_id,0)
+    GROUP BY i.user_id ORDER BY latest DESC LIMIT 20`).all()
+  const problems = await db.prepare(`SELECT l.id, l.automation_name, l.created_at, l.status, l.error, l.step, l.username
+    FROM sent_logs l LEFT JOIN reviewed_errors r ON l.id=r.log_id
+    WHERE (status='error' OR (status='pending' AND l.created_at<=unixepoch()-900))
+    AND r.log_id IS NULL ORDER BY l.id DESC LIMIT 30`).all()
+  return c.json({ pulse, unread: unread.results, problems: problems.results })
+})
+app.post('/api/resolve/:id', async (c) => {
+  const id = numeric(Number(c.req.param('id')))
+  const { action } = await input(c)
+  const db = c.env.DB
+  if (action === 'dismiss') {
+    await db.prepare("INSERT OR IGNORE INTO reviewed_errors SELECT id FROM sent_logs WHERE id=? AND status='error'").bind(id).run()
+  } else {
+    if (action !== 'sent' && action !== 'error') throw new Invalid()
+    const r = await db.prepare(`UPDATE sent_logs SET status=?,error=? WHERE id=?
+      AND status='pending' AND created_at<=unixepoch()-900`)
+      .bind(action, action === 'sent' ? null : 'Confirmed unsent', id).run()
+    if (!r.meta.changes) throw new Invalid()
+  }
+  return c.json({ ok: true })
+})
+app.get('/api/snippets', async (c) => {
+  const row = await c.env.DB.prepare("SELECT value FROM inbox_settings WHERE key='snippets'").first<string>('value')
+  return c.json(row ? JSON.parse(row) : [])
+})
+app.put('/api/snippets', async (c) => {
+  const { items } = await input(c)
+  if (!Array.isArray(items) || items.length > 30) throw new Invalid()
+  const saved = items.map(item => field(item, 1000))
+  await c.env.DB.prepare("INSERT OR REPLACE INTO inbox_settings(key,value) VALUES('snippets',?)").bind(JSON.stringify(saved)).run()
+  return c.json(saved)
+})
+app.post('/api/read/:user', async (c) => {
+  const user = c.req.param('user')
+  const id = numeric((await input(c)).id)
+  if (!valid(user)) throw new Invalid()
+  await c.env.DB.prepare(`INSERT INTO contact_info(user_id,read_id)
+    SELECT user_id,id FROM inbox WHERE user_id=? AND id=?
+    ON CONFLICT(user_id) DO UPDATE SET read_id=max(contact_info.read_id,excluded.read_id)`)
+    .bind(user, id).run()
+  return c.json({ ok: true })
+})
 app.get('/api/contacts', async (c) => {
   const offset = Number(c.req.query('offset') || 0)
   if (!Number.isSafeInteger(offset) || offset < 0) throw new Invalid()
-  return c.json(await contacts(c.env.DB, offset))
+  const user = c.req.query('user')
+  if (user && !valid(user)) throw new Invalid()
+  return c.json(await contacts(c.env.DB, offset, user))
 })
 app.get('/api/contacts/:user', async (c) => c.json(await thread(c.env.DB, c.req.param('user'))))
 app.patch('/api/contacts/:user', async (c) => {
   const user = c.req.param('user')
-  const before = await c.env.DB.prepare('SELECT username,tags FROM contacts WHERE user_id=?')
+  const before = await c.env.DB.prepare('SELECT username,tags,fields,paused FROM contacts WHERE user_id=?')
     .bind(user)
-    .first<{ username: string; tags: string }>()
+    .first<{ username: string; tags: string; fields: string; paused: number }>()
+  if (!before) return c.json({ error: 'stale' }, 409)
   const data = await input(c)
+  if (data.original && typeof data.original === 'object') {
+    const prior = data.original as Record<string, unknown>
+    for (const key of ['tags','fields','paused'] as const) {
+      const actual = key === 'paused' ? !!before.paused : before[key]
+      if (key in data && prior[key] !== actual) return c.json({ error: 'stale' }, 409)
+    }
+  }
   await editContact(c.env.DB, user, data)
   if (
     before &&

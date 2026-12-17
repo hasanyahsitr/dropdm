@@ -43,6 +43,7 @@ export async function remember(
   direction: string,
   text: string,
   mid?: string,
+  extra?: string,
 ) {
   const [r] = await db.batch([
     db
@@ -53,21 +54,28 @@ export async function remember(
         'DELETE FROM inbox WHERE user_id=? AND id < (SELECT id FROM inbox WHERE user_id=? ORDER BY id DESC LIMIT 1 OFFSET 49)',
       )
       .bind(user, user),
+    ...(extra ? [
+      db.prepare('INSERT INTO extra_sends(user_id,kind) VALUES(?,?)').bind(user, extra),
+      db.prepare('UPDATE contacts SET updated=unixepoch() WHERE user_id=?').bind(user),
+    ] : []),
   ])
   return !!r.meta.changes
 }
 
-export const contacts = async (db: D1Database, offset = 0) =>
+export const contacts = async (db: D1Database, offset = 0, user?: string) =>
   (
     await db
       .prepare(
         `SELECT c.*,o.user_id IS NOT NULL AS stopped,
- i.content AS last_message,i.created_at AS last_at,i.direction AS last_direction
+ i.content AS last_message,i.created_at AS last_at,i.direction AS last_direction,i.id AS last_id,
+ coalesce(n.note,'') AS note,
+ (SELECT count(*) FROM inbox WHERE user_id=c.user_id AND direction='in' AND id>coalesce(n.read_id,0)) AS unread
  FROM contacts c LEFT JOIN opt_outs o USING(user_id)
+ LEFT JOIN contact_info n USING(user_id)
  LEFT JOIN inbox i ON i.id=(SELECT id FROM inbox WHERE user_id=c.user_id ORDER BY id DESC LIMIT 1)
- ORDER BY c.updated DESC,c.user_id LIMIT 100 OFFSET ?`,
+ ${user ? 'WHERE c.user_id=?' : ''} ORDER BY coalesce(i.created_at,c.updated) DESC,i.id DESC,c.user_id LIMIT 100 OFFSET ?`,
       )
-      .bind(offset)
+      .bind(...(user ? [user, offset] : [offset]))
       .all()
   ).results
 
@@ -76,28 +84,45 @@ export async function thread(db: D1Database, user: string) {
   return (
     await db
       .prepare(
-        'SELECT direction,content,created_at FROM inbox WHERE user_id=? ORDER BY id DESC LIMIT 50',
+        'SELECT id,direction,content,created_at FROM inbox WHERE user_id=? ORDER BY id DESC LIMIT 50',
       )
       .bind(user)
       .all()
   ).results.reverse()
 }
 export async function editContact(db: D1Database, user: string, data: Record<string, unknown>) {
-  if (!valid(user) || typeof data.paused !== 'boolean') throw new Invalid()
-  const fields = field(data.fields, 1000, true)
-  if (fields && fields.split('\n').some((line) => line.trim() && !/^[^=]+=.+/.test(line)))
-    throw new Invalid()
-  await db.batch([
-    db
-      .prepare('UPDATE contacts SET tags=?,fields=?,paused=?,updated=unixepoch() WHERE user_id=?')
-      .bind(field(data.tags, 500, true), fields, Number(data.paused), user),
-    db
-      .prepare(
-        "UPDATE journeys SET stage='cancelled',due=NULL WHERE ?=1 AND opening IN(SELECT id FROM deliveries WHERE recipient=?) AND due IS NOT NULL",
-      )
-      .bind(Number(data.paused), user),
-  ])
+  if (!valid(user)) throw new Invalid()
+  const sets: string[] = []
+  const values: (string | number)[] = []
+  if ('paused' in data) {
+    if (typeof data.paused !== 'boolean') throw new Invalid()
+    sets.push('paused=?')
+    values.push(Number(data.paused))
+  }
+  if ('tags' in data) {
+    sets.push('tags=?')
+    values.push(field(data.tags, 500, true))
+  }
+  if ('fields' in data) {
+    const fields = field(data.fields, 1000, true)
+    if (fields && fields.split('\n').some((line) => line.trim() && !/^[^=]+=.+/.test(line)))
+      throw new Invalid()
+    sets.push('fields=?')
+    values.push(fields)
+  }
+  const queries = []
+  if (sets.length)
+    queries.push(db.prepare('UPDATE contacts SET ' + sets.join(',') + ',updated=unixepoch() WHERE user_id=?')
+      .bind(...values, user))
+  if ('note' in data) queries.push(db.prepare(
+    'INSERT INTO contact_info(user_id,note) SELECT user_id,? FROM contacts WHERE user_id=? ON CONFLICT(user_id) DO UPDATE SET note=excluded.note',
+  ).bind(field(data.note, 2000, true), user))
+  if (data.paused) queries.push(db.prepare(
+    "UPDATE journeys SET stage='cancelled',due=NULL WHERE opening IN(SELECT id FROM deliveries WHERE recipient=?) AND due IS NOT NULL",
+  ).bind(user))
+  if (queries.length) await db.batch(queries)
 }
+
 export async function manual(env: Env, user: string, data: Record<string, unknown>) {
   const auth = await readAccount(env)
   const text = field(data.text, 1000)
@@ -113,7 +138,7 @@ export async function manual(env: Env, user: string, data: Record<string, unknow
   )
     throw new Invalid()
   await transmit(auth, { id: user }, text)
-  await remember(env.DB, user, 'manual', text)
+  await remember(env.DB, user, 'manual', text, undefined, 'manual')
 }
 
 export async function insights(db: D1Database) {

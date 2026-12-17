@@ -122,10 +122,16 @@ async function reply(ctx: Session, e: Event, trace: Detail) {
         )
         .bind(user),
     ])
+    if (valid(user)) {
+      await touch(db, user)
+      await remember(db, user, 'in', text, msg?.mid)
+    }
     return 'stop'
   }
   const time = Number(e.timestamp)
-  const instant = time > 0 ? Math.min(now(), Math.floor(time > 1e11 ? time / 1000 : time)) : now()
+  const seconds = Math.floor(time > 1e11 ? time / 1000 : time)
+  if (!Number.isSafeInteger(seconds) || seconds <= 0 || seconds > now() + 60) return 'invalid_time'
+  const instant = Math.min(now(), seconds)
   const mid = msg?.mid || post?.mid
   const referral = e.referral || msg?.referral || post?.referral
   const status = await blocked(db, user)
@@ -142,9 +148,11 @@ async function reply(ctx: Session, e: Event, trace: Detail) {
   if (typeof payload === 'string' && payload.startsWith('odm_'))
     return (await continueFlow(ctx, user, payload, text, instant, trace)) || 'no_reply'
   if (msg?.quick_reply?.payload) return 'ignored'
+  let waitingForEmail = false
   if (text) {
     const result = await continueFlow(ctx, user, '', text, instant, trace)
-    if (result) return result
+    waitingForEmail = result === 'email_wait'
+    if (result && !waitingForEmail) return result
   }
   const rules = await list(db, true)
   const pick = (trigger: string) =>
@@ -159,6 +167,11 @@ async function reply(ctx: Session, e: Event, trace: Detail) {
   if (!rule && mention) rule = match('mention')
   if (!rule && msg?.reply_to?.story) rule = match('story')
   if (!rule && text) rule = match('dm')
+  // An explicit keyword can interrupt collection. Never send arbitrary input to AI while waiting.
+  if (waitingForEmail) {
+    if (!rule || rule.options.any) return 'email_wait'
+    await db.prepare("UPDATE journeys SET stage='cancelled' WHERE stage='email' AND opening IN (SELECT id FROM deliveries WHERE recipient=?)").bind(user).run()
+  }
   const source = 'dm:' + (await digest(user + ':' + (mid || String(e.timestamp || random()))))
   const name = await db
     .prepare('SELECT username FROM contacts WHERE user_id=?')

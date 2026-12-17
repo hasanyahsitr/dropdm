@@ -60,8 +60,16 @@ Search automations by name, keyword or media ID. The editor previews the opening
 
 - **Can reply** filters conversations with an open 24-hour window. The countdown starts at the last incoming DM. STOP and DURDUR block delivery.
 - **Edit contact** lets you change tags, custom fields and automation status. Save to apply. Deleting the contact and history requires confirmation.
-- Search and filters cover up to 100 contacts on the current page. D1 stores the last 50 messages per person. Refresh the list to see new messages.
+- Search and filters cover 100 contacts on the current page plus a pinned conversation if present. D1 keeps the last 50 messages per person. While visible, the dashboard checks for changes every 30 seconds. The bell lists up to 20 unread conversations. Selecting a chat marks its messages read.
 - Each contact has a separate draft in tab memory. Reloading the page clears drafts. [Google Sheets export](docs/Sheets.md) is optional.
+
+## New in v0.5.0
+
+- **Overview** includes a four-step tour under the info icon. Select an automation to see conversions over all retained data. Manual replies, follow invitations, email prompts and reminders count towards total DMs from this release forward. Earlier totals are unchanged.
+- **Automations** includes six industry templates. Duplicate a rule to open a paused draft. Drag or tap steps to add them in supported execution order. Swap two button paths by dragging or pressing ⇄.
+- **Inbox** supports 30 saved replies. Check the draft after inserting `{username}` and before sending. Notes stay in the dashboard and are excluded from DMs and Sheets exports. Notifications are in-app only. Earlier messages may appear unread after migration because they lack read receipts.
+- **Message history → Delivery issues** lists up to 30 errors and deliveries pending for 15 minutes. Check Instagram before recording an outcome. Reconciliation never resends a message. After 24 hours an unresolved opening stops blocking fresh comments. The original comment remains deduplicated.
+- **Upgrades** retain the original D1 binding and admin password. Tables are added on first request. Each established deployment is bound to one account. Use a separate Worker and D1 for another account.
 
 ## Dashboard features
 
