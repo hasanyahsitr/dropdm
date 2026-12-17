@@ -12,6 +12,14 @@ for (const [path, lang] of [
 ]) {
   const html = read(path + 'index.html')
   assert.ok(html.includes('<html lang="' + lang + '">'))
+  const canonical = 'https://dropdm.aeonavis.io' + path
+  assert.ok(html.includes('rel="canonical" href="' + canonical + '"'))
+  assert.ok(html.includes('property="og:url" content="' + canonical + '"'))
+  assert.ok(read('/sitemap.xml').includes('<loc>' + canonical + '</loc>'))
+  assert.ok(read('/robots.txt').includes('https://dropdm.aeonavis.io/sitemap.xml'))
+  const card = '/assets/share-' + lang + '.jpg'
+  assert.ok(html.includes('https://dropdm.aeonavis.io' + card))
+  assert.ok(statSync('dist' + card).size > 0)
   const footer = html.split('<footer>')[1].split('</footer>')[0]
   assert.ok(footer.includes('Hasan Yahşi') && footer.includes('https://aeonavis.com'))
   assert.doesNotMatch(html, /workers\.dev|(?:EAA|IGA)[\w-]{25,}|ADMIN_PASSWORD\s*=/)
@@ -34,6 +42,13 @@ for (const [path, lang] of [
     if (url.hash) assert.ok(read(target).includes('id="' + url.hash.slice(1) + '"'), ref)
   }
   if (!path.includes('privacy')) {
+    for (const screen of ['editor', 'inbox', 'overview']) {
+      assert.ok(html.includes('data-screen="' + screen + '"'))
+      assert.ok(html.includes('id="view-' + screen + '"'))
+    }
+    const images = [...html.matchAll(/src="(\/assets\/[^"]+\.png)"/g)]
+    assert.equal(images.length, 14)
+    for (const [,path] of images) assert.match(path, /-[a-f0-9]{12}\.png$/)
     const guides = [...html.matchAll(/data-copy="(guide-[\w-]+)"/g)].map((match) => match[1])
     assert.equal(new Set(guides).size, 15)
     for (const id of guides) {

@@ -16,12 +16,39 @@ document.addEventListener('click', (e) => {
 })
 function langLink() {
   const hash = location.hash
-  $('#lang').hash = /^#(features|examples|capacity|mcp|integrations|n8n|make|zapier|telegram|sheets|byok-(gemini|openai|claude|grok)|agent|help|setup|compare|safety)$/.test(hash)
+  $('#lang').hash = /^#(panel|editor|inbox|overview|updates|features|examples|capacity|mcp|integrations|n8n|make|zapier|telegram|sheets|byok-(gemini|openai|claude|grok)|agent|help|setup|compare|safety)$/.test(hash)
     ? hash
     : ''
 }
 window.addEventListener('hashchange', langLink)
 langLink()
+
+if ($('#panel')) {
+  const choices = [...document.querySelectorAll('[data-screen]')]
+  function showScreen(id) {
+    for (const el of choices) {
+      const active = el.dataset.screen === id
+      el.setAttribute('aria-pressed', String(active))
+      document.getElementById(el.getAttribute('aria-controls')).hidden = !active
+      document.querySelector('[data-description="' + el.dataset.screen + '"]').hidden = !active
+    }
+  }
+  function reveal() {
+    const id = location.hash.slice(1)
+    if (id === 'panel') showScreen('inbox')
+    else if (choices.some(el => el.dataset.screen === id)) {
+      showScreen(id)
+      $('#panel').scrollIntoView()
+    }
+  }
+  for (const el of choices) el.onclick = () => {
+    showScreen(el.dataset.screen)
+    history.replaceState(null, '', '#' + el.dataset.screen)
+    langLink()
+  }
+  window.addEventListener('hashchange', reveal)
+  reveal()
+}
 
 if ($('#capacity')) {
   const fmt = new Intl.NumberFormat(tr ? 'tr-TR' : 'en-US', { maximumFractionDigits: 1 })
@@ -117,17 +144,27 @@ if ($('#setup')) {
   window.addEventListener('hashchange',openConnection)
   openConnection()
   const modal = $('#lightbox')
-  document.querySelectorAll('.shot').forEach(
+  const zoom = modal.querySelector('.zoom-control')
+  const setZoom = active => {
+    modal.classList.toggle('enlarged', active)
+    zoom.textContent = active ? '−' : '+'
+    zoom.setAttribute('aria-pressed', String(active))
+    zoom.setAttribute('aria-label', active ? (tr ? 'Uzaklaştır' : 'Zoom out') : (tr ? 'Yakınlaştır' : 'Zoom in'))
+    modal.querySelector('.image-scroll').scrollTo(0,0)
+  }
+  document.querySelectorAll('.shot, .panel-zoom').forEach(
     (button) =>
       (button.onclick = () => {
         const source = button.querySelector('img')
         modal.querySelector('img').src = source.src
         modal.querySelector('img').alt = source.alt
         modal.showModal()
+        setZoom(false)
       }),
   )
   modal.onclick = (e) => {
-    if (e.target === modal || e.target.closest('button')) modal.close()
+    if (e.target === zoom || e.target.matches('img')) setZoom(!modal.classList.contains('enlarged'))
+    else if (e.target === modal || e.target.closest('button')) modal.close()
   }
   document.querySelectorAll('.steps details').forEach(
     (d) =>

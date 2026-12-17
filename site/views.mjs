@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { guides, useCases } from './more.mjs'
 import { capacity } from './capacity.mjs'
 import { icon as i, mark, landscape, avatar } from './icons.mjs'
+export const origin = 'https://dropdm.aeonavis.io'
+export const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 export const repo = 'https://github.com/hasanyahsitr/dropdm'
 const sponsors = 'https://github.com/sponsors/hasanyahsitr'
 const deploy = 'https://deploy.workers.cloudflare.com/?url=' + repo
@@ -17,7 +19,8 @@ export function page(lang, privacy, body) {
   const title = privacy
     ? t('Gizlilik | DropDM', 'Privacy | DropDM')
     : t('DropDM — Açık kaynak Instagram DM otomasyonu', 'DropDM — Open-source Instagram DM automation')
-  const desc = t(
+  const canonical = origin + url(lang, privacy)
+  const desc = privacy ? t('DropDM’de hangi bilgilerin işlendiğini, saklama sürelerini ve silme talebi yolunu öğren.', 'Learn what DropDM processes, how long data is retained and how to request deletion.') : t(
     'Instagram yorumlarına otomatik mesaj gönder. DropDM’i kendi Cloudflare hesabında ücretsiz kotalar içinde kur.',
     'Turn Instagram comments into direct messages. Review the setup guide and deploy to your Cloudflare account.',
   )
@@ -26,11 +29,19 @@ export function page(lang, privacy, body) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title><meta name="description" content="${desc}">
 <meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:type" content="website">
-<link rel="icon" href="/mark.svg"><link rel="alternate" hreflang="tr" href="${url('tr', privacy)}"><link rel="alternate" hreflang="en" href="${url('en', privacy)}">
+<link rel="canonical" href="${canonical}">
+<meta property="og:url" content="${canonical}"><meta property="og:site_name" content="DropDM">
+<meta property="og:locale" content="${t('tr_TR','en_US')}">
+<meta property="og:image" content="${origin}/assets/share-${lang}.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${t('DropDM Instagram gelen kutusu','DropDM Instagram inbox')}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/mark.svg"><link rel="alternate" hreflang="x-default" href="${origin + url('tr', privacy)}"><link rel="alternate" hreflang="tr" href="${origin + url('tr', privacy)}"><link rel="alternate" hreflang="en" href="${origin + url('en', privacy)}">
 <link rel="stylesheet" href="/theme.css"><script src="/ui.js" defer></script></head>
 <body><header><div class="wrap top"><a class="brand" href="${home}">${mark}</a>
 <nav id="nav" aria-label="${t('Ana menü', 'Main menu')}">
 ${[
+  ['panel', t('Panel','Dashboard')],
   ['examples', t('Örnekler', 'Use cases')],
   ['setup', t('Kurulum', 'Setup')],
   ['mcp', 'MCP'],
@@ -45,7 +56,7 @@ ${ext(repo, i('github') + 'GitHub' + i('up'), 'gh')}
 </div></header>
 <main>${body}</main>
 <footer><div class="wrap"><div class="row"><a class="brand" href="${home}">${mark}</a><div class="footlinks"><a href="${url(lang, true)}">${t('Gizlilik', 'Privacy')}</a>${ext(repo + '/blob/main/LICENSE', t('MIT lisansı', 'MIT license'))}${ext(repo, 'GitHub')}${ext(sponsors, i('heart') + ' GitHub Sponsors', 'support')}</div></div>
-<div class="fine"><small>${t('', 'Open source by ')}<strong>${ext('https://github.com/hasanyahsitr', 'Hasan Yahşi')}</strong>${t(' tarafından açık kaynak olarak geliştirildi.', '.')}</small><small>${ext('https://aeonavis.com', 'Aeonavis')} · DropDM v0.5.0</small></div></div></footer></body></html>`
+<div class="fine"><small>${t('', 'Open source by ')}<strong>${ext('https://github.com/hasanyahsitr', 'Hasan Yahşi')}</strong>${t(' tarafından açık kaynak olarak geliştirildi.', '.')}</small><small>${ext('https://aeonavis.com', 'Aeonavis')} · DropDM v${version}</small></div></div></footer></body></html>`
 }
 
 export function landing(lang) {
@@ -53,7 +64,7 @@ export function landing(lang) {
   const word = t('rehber', 'guide')
   return `<div class="intro"><div class="wrap hero">
 <div class="pitch">
-<div class="eyebrow"><span></span>${t('Açık kaynak ManyChat alternatifi', 'Open-source ManyChat alternative')}</div>
+<div class="eyebrow launch"><a href="#panel">v${version} ${i('arrow')}</a>${t('Açık kaynak ManyChat alternatifi', 'Open-source ManyChat alternative')}</div>
 <h1>${t('Yorumdan DM’e,', 'Comment to DM,')}<br><em>${t('tam otomatik.', 'on autopilot.')}</em></h1>
 <p>${t(
   'Instagram DM otomasyonlarını kendi Cloudflare hesabında ücretsiz kotalarla 0 TL’ye çalıştır. Akışlarını <a href="#mcp">ChatGPT, Claude, Gemini CLI, Grok Build, Cursor veya Antigravity</a> ile yönet. <a href="#integrations">n8n, Make veya Zapier</a> ile müşteri taleplerini ekibine ilet.',
@@ -111,10 +122,11 @@ ${[
   .map(([ic, title, p]) => `<article>${i(ic)}<h3>${title}</h3><p>${p}</p></article>`)
   .join('')}
 </section>
+${showcase(lang,t)}
 ${useCases(t)}
 ${capacity(t, ext)}
 <section class="wrap section" id="updates">
-<div class="eyebrow">DropDM v0.5.0</div>
+<div class="eyebrow">DropDM v${version}</div>
 <h2>${t('Panelde <em>neler yeni?</em>', 'What’s new <em>in the dashboard?</em>')}</h2>
 <div class="steps">
 ${[
@@ -144,6 +156,34 @@ ${guides(lang, t, ext, i)}
 ${comparison(lang)}
 `
 }
+function showcase(lang,t) {
+  const screens = [
+    ['inbox','comment',t('Gelen kutusu','Inbox'),
+      t('Okunmamış mesajları gör, kişi kartına not ekle ve kaydettiğin yanıtı düzenleyip gönder. Açık panel 30 saniyede bir yenilenir.','Find unread messages, keep notes and personalize a saved reply. The visible dashboard refreshes every 30 seconds.')],
+    ['editor','branch',t('Görsel akış','Visual editor'),
+      t('Altı sektör şablonundan birini seç. Adımları sürükleyerek veya dokunarak ekle. Mesajı yayımlamadan önce telefonda kontrol et.','Start with one of six industry templates. Drag or tap steps to add them. Preview the message on the phone before publishing.')],
+    ['overview','chart',t('Dönüşümler','Conversions'),
+      t('Bir otomasyon seç. Kaç kişi hızlı yanıt verdi, kaç kişi bağlantıya tıkladı? Sonuçları aynı ekranda karşılaştır.','Choose an automation and compare how many people replied with a button and how many clicked a tracked link.')],
+  ]
+  return `<section class="wrap section" id="panel">
+    <div class="eyebrow">DropDM v${version}</div>
+    <h2>${t('Kurulumdan önce <em>paneli gör.</em>', 'Explore the dashboard <em>before setup.</em>')}</h2>
+    <div class="showcase">
+      <div class="screen-list">
+        <div role="group" aria-label="${t('Panel ekranları','Dashboard screens')}">
+          ${screens.map(([id,ic,title],n)=>`<button class="screen-choice" aria-pressed="${n===0}" data-screen="${id}" aria-controls="view-${id}">${i(ic)}${title}${i('arrow')}</button>`).join('')}
+        </div>
+        <div aria-live="polite">${screens.map(([id,,,copy],n)=>`<p data-description="${id}" ${n?'hidden':''}>${copy}</p>`).join('')}</div>
+        <a href="#updates">${t('Tüm yenilikler','All updates')} ${i('arrow')}</a>
+      </div>
+      <figure>
+        ${screens.map(([id,,title],n)=>`<button id="view-${id}" class="panel-zoom" aria-label="${t('Büyüt','Enlarge')} · ${title}" ${n?'hidden':''}><img loading="lazy" src="/assets/${lang}-${id}-v5.png" alt="DropDM · ${title}">${i('zoom')}</button>`).join('')}
+        <figcaption>${t('Örnek verilerle gerçek panel görüntüleri. Büyütmek için görsele dokun.', 'Real dashboard screens with sample data. Select an image to enlarge it.')}</figcaption>
+      </figure>
+    </div>
+  </section>`
+}
+
 function guide(lang) {
   const t = langs(lang)
   const steps = [
@@ -191,8 +231,8 @@ function guide(lang) {
     [
       t('İlk otomasyonunu dene', 'Test your first flow'),
       t(
-        'Otomasyonlar → TESTDM hazır akışını aç. Bir gönderi seç. Anahtar kelime ve açılış DM’ini yazıp kuralı etkinleştir. İzinli ikinci bir hesaptan yeni yorum yaz. Mesaj isteklerine ve DropDM’de Mesaj geçmişi bölümüne bak. İmza hatasında doğru Meta uygulamasının App Secret değerini kontrol et.',
-        'In Automations, open the TESTDM template and choose a post, keyword and opening DM, then activate the rule. Leave a new comment from an eligible second account. Check message requests and DropDM’s Message history. For a signature mismatch, verify the App Secret of the sending Meta app.',
+        'Otomasyonlar → TESTDM hazır akışını aç. Bir gönderi seç. Anahtar kelime ve açılış DM’ini yazıp kuralı etkinleştir. İzinli ikinci bir hesaptan yeni yorum yaz. Mesaj isteklerine ve DropDM’de Mesaj geçmişi bölümüne bak. İmza hatasında doğru Meta uygulamasının App Secret değerini kontrol et. Worker adresini değiştirdiysen yeni /webhook adresini Meta’da tekrar doğrula.',
+        'In Automations, open the TESTDM template and choose a post, keyword and opening DM, then activate the rule. Leave a new comment from an eligible second account. Check message requests and DropDM’s Message history. For a signature mismatch, verify the App Secret of the sending Meta app. If your Worker URL changed, verify the new /webhook address in Meta.',
       ),
       ext(repo + '/blob/main/SETUP_WITH_AI.md', t('Yapay zekâ ile kurulum', 'Setup with AI') + i('up')),
     ],
@@ -238,7 +278,7 @@ ${ext(deploy, i('cloud') + 'Deploy to Cloudflare Workers' + i('up'), 'btn dark')
 <p class="intro-text">${t('Hesapların ve izinlerin hazırsa yaklaşık 5 dakika sürer. Meta incelemesi ve dağıtım daha uzun sürebilir. Görseller örnek verilerle hazırlandı.', 'Allow about 5 minutes with your accounts and permissions ready. Deployment and Meta review can take longer. Screenshots use sample data.')}</p>
 <div class="steps">${steps.map(([title, text, link], index) => `<details name="setup"${index === 0 ? ' open' : ''}><summary><span>0${index + 1}</span>${title}<b>+</b></summary><div class="step"><div><p>${text}</p>${link}</div>${images[index]}</div></details>`).join('')}</div>
 </div><div class="row docs">${ext(repo + '/blob/main/' + t('README.tr.md', 'README.md'), t('Ayrıntılı kurulum rehberi', 'Full installation guide') + i('up'))}${ext(sponsors, i('heart') + t(' Projeyi destekle', ' Sponsor the project'), 'support')}</div>
-<dialog id="lightbox"><button aria-label="${t('Kapat', 'Close')}">${i('close')}</button><img alt=""></dialog></section>`
+<dialog id="lightbox" aria-label="${t('Büyütülmüş ekran görüntüsü','Enlarged screenshot')}"><button aria-label="${t('Kapat', 'Close')}">${i('close')}</button><button type="button" class="zoom-control" aria-label="${t('Yakınlaştır','Zoom in')}" aria-pressed="false">+</button><div class="image-scroll"><img alt=""></div></dialog></section>`
 }
 
 function comparison(lang) {

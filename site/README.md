@@ -1,12 +1,14 @@
 # DropDM tanıtım sitesi
 
-Bu dizin Türkçe ve İngilizce tanıtım sayfalarını, üç seçenekli kurulum merkezini ve MCP rehberini içerir. Worker, D1, Meta hesabı veya gizli değişken gerektirmez.
+Bu dizin Türkçe ve İngilizce tanıtım sayfalarını, panel önizlemelerini, üç seçenekli kurulum merkezini ve MCP rehberini içerir. Worker, D1, Meta hesabı veya gizli değişken gerektirmez.
 
 ## Yerel önizleme
 
 Depo kökünde Node.js 22 ile `node site/preview.mjs` çalıştır. Ek paket kurulumu gerekmez. [Türkçe](http://127.0.0.1:4173/), [İngilizce](http://127.0.0.1:4173/en/) ve [gizlilik](http://127.0.0.1:4173/privacy/) sayfalarını açabilirsin.
 
 Kaynakları değiştirdikten sonra `node site/check.mjs` ile çıktıyı yeniden üret ve doğrula. Metinler `views.mjs`, stiller `public/theme.css`, etkileşimler `public/ui.js` içinde.
+
+Derleme, sürüm bilgisini depo kökündeki `package.json` dosyasından, açık temadaki gelen kutusu görüntülerini `docs/inbox-tr.png` ve `docs/inbox-en.png` dosyalarından alır. Rehber görüntülerini yalnızca örnek verilerle çek. PNG dosyaları değiştiğinde bağlantılar içerik özetine göre yenilenir. Paylaşım kartları `public/assets/share-tr.jpg` ve `public/assets/share-en.jpg` dosyalarındadır.
 
 ## Cloudflare Pages
 
