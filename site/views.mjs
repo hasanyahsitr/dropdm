@@ -7,6 +7,8 @@ export const origin = 'https://dropdm.aeonavis.io'
 export const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 export const repo = 'https://github.com/hasanyahsitr/dropdm'
 const sponsors = 'https://github.com/sponsors/hasanyahsitr'
+const productHunt = 'https://www.producthunt.com/products/dropdm'
+const huntBadge = 'https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1367201&amp;theme=light'
 const deploy = 'https://deploy.workers.cloudflare.com/?url=' + repo
 export const langs = (lang) => (tr, en) => (lang === 'tr' ? tr : en)
 const url = (lang, privacy) => (lang === 'tr' ? '/' : '/en/') + (privacy ? 'privacy/' : '')
@@ -72,6 +74,7 @@ export function landing(lang) {
 )}</p>
 <div class="actions"><a class="btn primary" href="#setup">${t('5 Dakikada Kur', '5-minute setup')}${i('arrow')}</a>${ext(repo, i('github') + t('GitHub’da İncele', 'View on GitHub'), 'btn')}</div>
 <div class="perks">${i('check')}${t('MIT lisansı', 'MIT license')}${i('check')}<a href="#capacity">${t('Ücretsiz kotanı hesapla', 'Estimate free usage')}</a></div>
+${ext(productHunt, `<img src="${huntBadge}" width="250" height="54" referrerpolicy="no-referrer" fetchpriority="low" alt="${t('DropDM’i Product Hunt’ta incele', 'View DropDM on Product Hunt')}">`, 'hunt-badge')}
 </div>
 <div class="scene" aria-label="${t('Örnek Instagram yorumu ve otomatik DM', 'Example Instagram comment and automatic DM')}">
 <div class="halo"></div>

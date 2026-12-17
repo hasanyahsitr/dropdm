@@ -337,6 +337,23 @@ h1 {
 .perks a:hover {
   text-decoration: underline;
 }
+.hunt-badge {
+  display: inline-block;
+  margin-top: 24px;
+  vertical-align: top;
+  border-radius: 9px;
+  color: #a9351a;
+  font-size: 14px;
+  font-weight: 650;
+}
+.hunt-badge img {
+  display: block;
+  width: 210px;
+  height: auto;
+}
+.hunt-badge:hover {
+  box-shadow: 0 4px 14px #da552f20;
+}
 .perks .ic {
   color: var(--blue);
   stroke-width: 2.5;

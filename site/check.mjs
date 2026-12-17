@@ -4,6 +4,8 @@ import { readFileSync, statSync } from 'node:fs'
 
 const read = (path) => readFileSync('dist' + path, 'utf8')
 const origin = 'https://dropdm.example'
+const badge = 'https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1367201&amp;theme=light'
+assert.ok(read('/_headers').includes("img-src 'self' " + badge.split('?')[0] + ';'))
 for (const [path, lang] of [
   ['/', 'tr'],
   ['/en/', 'en'],
@@ -11,6 +13,15 @@ for (const [path, lang] of [
   ['/en/privacy/', 'en'],
 ]) {
   const html = read(path + 'index.html')
+  const badges = [...html.matchAll(/<a class="hunt-badge"[^>]*>.*?<\/a>/g)]
+  assert.equal(badges.length, path.includes('privacy') ? 0 : 1)
+  if (badges.length) {
+    const link = badges[0][0]
+    assert.ok(link.includes('href="https://www.producthunt.com/products/dropdm"'))
+    assert.ok(link.includes('<img src="' + badge + '"'))
+    assert.ok(link.includes('referrerpolicy="no-referrer"'))
+    assert.ok(link.includes(lang === 'tr' ? 'alt="DropDM’i Product Hunt’ta incele"' : 'alt="View DropDM on Product Hunt"'))
+  }
   assert.ok(html.includes('<html lang="' + lang + '">'))
   const canonical = 'https://dropdm.aeonavis.io' + path
   assert.ok(html.includes('rel="canonical" href="' + canonical + '"'))
@@ -30,6 +41,7 @@ for (const [path, lang] of [
   for (const [, attr, ref] of html.matchAll(/\b(src|href)="([^"]+)"/g)) {
     const url = new URL(ref, origin + path)
     if (url.origin !== origin) {
+      if (attr === 'src' && ref === badge && badges.length) continue
       assert.equal(attr, 'href')
       assert.ok(
         url.protocol === 'https:' ||

@@ -1,5 +1,11 @@
 const $ = (s) => document.querySelector(s)
 const tr = document.documentElement.lang === 'tr'
+const badge = $('.hunt-badge img')
+if (badge) {
+  const showLink = () => badge.replaceWith(badge.alt)
+  if (badge.complete && !badge.naturalWidth) showLink()
+  else badge.addEventListener('error', showLink, { once: true })
+}
 const menu = $('#menu'),
   nav = $('#nav')
 function expand(show) {
