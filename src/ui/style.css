@@ -2697,6 +2697,31 @@ summary {
 .reel-banner p { margin-top: 4px }
 .reel-dialog { width: min(94%, 550px) }
 .reel-dialog form { max-height: none }
+.reel-methods {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  padding: 18px 26px 0;
+  gap: 10px;
+}
+.reel-methods button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  align-items: center;
+  text-align: left;
+  padding: 13px;
+  gap: 5px 8px;
+  white-space: normal;
+}
+.reel-methods small { grid-column: 1/-1; font-weight: 500; line-height: 1.4; color: var(--text) }
+.reel-methods [aria-pressed=true] { border-color: var(--accent); background: var(--tint); color: var(--accent) }
+.reel-step { display: grid; gap: 10px; min-width: 0; border-top: 1px solid var(--line); padding-top: 15px }
+.reel-steps select { min-width: 0; max-width: 100%; text-overflow: ellipsis }
+.reel-step code { font-size: 12px; border-radius: 8px; background: var(--base); padding: 10px; user-select: all }
+.reel-step textarea { font-size: 13px; line-height: 1.5; background: var(--base) }
+.reel-step .link { justify-self: start }
+.reel-step .field { min-width: 0 }
+.reel-steps [role=status] { color: var(--accent) }
 .reel-dialog fieldset { margin: 0; padding: 20px 26px; min-width: 0; border: 0; gap: 15px; overflow-wrap: anywhere }
 .reel-dialog .segments { grid-template-columns: 1fr 1fr }
 .reel-dialog .check { align-items: flex-start }
@@ -2704,6 +2729,8 @@ summary {
 .reel-quote { display: grid; gap: 6px; padding: 16px; border-radius: 12px; background: var(--lilac) }
 .reel-error { padding: 0 22px 14px; color: var(--red) }
 @media (max-width: 620px) {
+  .reel-methods { padding: 14px 14px 0; gap: 7px }
+  .reel-methods button { grid-template-columns: 1fr; padding: 10px; font-size: 13px; overflow-wrap: anywhere }
   .reel-banner { grid-template-columns: auto 1fr; gap: 10px; padding: 16px }
   .reel-banner button { grid-column: 1/-1 }
   .reel-dialog fieldset, .reel-dialog .dialog-bottom { padding: 14px }

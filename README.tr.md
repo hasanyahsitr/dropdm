@@ -75,9 +75,21 @@ Otomasyonları ad, tetikleyici kelime veya gönderi kimliğiyle ara. Düzenleyic
 - Arama ve filtreler açık sayfadaki 100 kişiyi ve varsa sabitlenen konuşmayı kapsar. Kişi başına son 50 mesaj D1’de tutulur. Panel görünürken her 30 saniyede değişiklikleri kontrol eder. Zilden en son 20 okunmamış konuşmaya git. Kişiye tıklamak mesajları okundu olarak işaretler.
 - Yanıt taslakları kişi başına ayrılır. Sadece sekme belleğinde kalır ve sayfayı yeniden yüklediğinde kaybolur. [Google Sheets’e aktarım](docs/Sheets.md) isteğe bağlıdır.
 
-## Reels’ten kural oluşturma · v0.6.0 (isteğe bağlı)
+## Reels’ten kural oluşturma · v0.6.1 (isteğe bağlı)
 
-1. **Otomasyonlar → Video seç** yolunu aç. Son 10 gönderiden bir Reels seç veya en fazla 20 MiB boyutunda MP4 yükle. Yüklenen dosyada hedef varsayılan olarak sıradaki gönderidir. Paylaşmadan önce hedefi kontrol et.
+**Otomasyonlar → Yöntem seç** ile iki yoldan birini aç.
+
+### Aboneliğinle · MCP
+
+1. ChatGPT, Gemini, Claude, Grok Build, Cursor, Antigravity veya Codex’i seç. Panel, uygulamaya özel bağlantı adımlarını gösterir. Kendi Worker’ındaki `/mcp` sunucusu hazırdır. DropDM anahtarını ve yönetici parolanı sohbetlere yapıştırma.
+2. Hedef olarak bir Reels, sıradaki gönderi veya asistanın sana sormasını seç. Videoyu kendi uygulamana ekle. Video desteği yoksa konuşma metnini ve ekrandaki çağrıyı paylaş. Uygulamanın plan sınırları geçerlidir.
+3. **Metni kopyala** ile talimatı sohbetine aktar. Hedefi, bağlantıyı ve mesajı kontrol et. MCP yazma izni varsa onayından sonra duraklatılmış kaydet ve kuralları yenile. Yoksa **Elle oluştur** ile taslağı aktar.
+
+Bu yolda DropDM video yüklemez ve OpenAI API anahtarı istemez. [Yedi uygulama için rehber](https://dropdm.aeonavis.io/#reels).
+
+### API anahtarıyla
+
+1. Son 10 gönderiden bir Reels seç veya en fazla 20 MiB boyutunda MP4 yükle. Yüklenen dosyada hedef varsayılan olarak sıradaki gönderidir. Paylaşmadan önce hedefi kontrol et.
 2. Kayıtlı OpenAI API anahtarını kullan veya tek seferlik anahtar gir. Files, Responses ve GPT-6.3 Astra erişimi gerekir. DM asistanı kapalı kalabilir. Yalnızca paylaşma iznin olan videoları seç. OpenAI API kullanımı ayrıca ücretlidir.
 3. Onay verip **Taslak oluştur** düğmesine bas. Alıntıyı, yaklaşık saniyeyi, kelimeyi ve DM’i kontrol et. “PDF için yoruma REHBER yaz” gibi bir çağrıda gerçek HTTPS bağlantısını kendin gir. Herkese açık yanıt isteğe bağlıdır. Çağrı net değilse elle kural oluştur.
 4. **Düzenleyicide aç** ile hedefi kontrol edip kaydet. Aktif kutusunu işaretlemezsen kural duraklatılmış kalır. Etkinleştirince başka hesaptan yeni bir yorumla dene.

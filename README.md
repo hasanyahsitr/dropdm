@@ -73,9 +73,21 @@ Search automations by name, keyword or media ID. The editor previews the opening
 - Search and filters cover 100 contacts on the current page plus a pinned conversation if present. D1 keeps the last 50 messages per person. While visible, the dashboard checks for changes every 30 seconds. The bell lists up to 20 unread conversations. Selecting a chat marks its messages read.
 - Each contact has a separate draft in tab memory. Reloading the page clears drafts. [Google Sheets export](docs/Sheets.md) is optional.
 
-## Reel to rule · v0.6.0 (optional)
+## Reel to rule · v0.6.1 (optional)
 
-1. Open **Automations → Choose video**. Pick a Reel from the last 10 posts or upload an MP4 up to 20 MiB. Uploads target the next post by default. Check this before publishing.
+Open **Automations → Choose method** to pick a workflow.
+
+### Subscription · MCP
+
+1. Select ChatGPT, Gemini, Claude, Grok Build, Cursor, Antigravity or Codex. Follow the instructions for your app. Your Worker already serves `/mcp`. Never paste your DropDM key or password into a chat.
+2. Select an existing Reel, the next post or ask the assistant to confirm the target. Attach the video in your app. If video is unsupported, provide the transcript and on-screen prompt. Your plan limits apply.
+3. Select **Copy prompt** and paste it in chat. Check the target, link and message. With MCP write access, approve saving a paused rule and refresh the list. Otherwise use **Create manually** to transfer the draft.
+
+This path does not upload video through DropDM or require an OpenAI API key. [Instructions for all seven apps](https://dropdm.aeonavis.io/en/#reels).
+
+### API key
+
+1. Pick a Reel from the last 10 posts or upload an MP4 up to 20 MiB. Uploads target the next post by default. Check this before publishing.
 2. Use a saved OpenAI API key or enter one just for this request. The key needs Files, Responses and GPT-6.3 Astra access. You can leave the DM assistant off. Only submit media you have permission to share. OpenAI API usage costs extra.
 3. Confirm and select **Generate draft**. Check the quoted comment prompt, approximate time, keyword and DM. For “Comment GUIDE for the PDF”, supply the actual HTTPS link yourself. Public replies are opt-in. If there is no clear prompt, create the rule manually.
 4. **Open in editor**, review the target, then save. The rule starts paused unless you enable it. Test with a new comment from another account.

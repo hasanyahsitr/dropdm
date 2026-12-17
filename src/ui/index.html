@@ -817,9 +817,9 @@
               <i class="badge"><svg class="ic"><use href="#i-spark"/></svg></i>
               <div>
                 <h2 x-text="t('Reels’ten kural oluştur','Create a rule from a Reel')"></h2>
-                <p x-text="t('Astra konuşmayı ve ekrandaki yazıları inceler. Anahtar kelimeyi, DM’i ve yorum yanıtını sen onaylarsın.','Astra checks speech and on-screen text. You review the keyword, DM and public reply.')"></p>
+                <p x-text="t('OpenAI API anahtarınla panelde veya mevcut aboneliğinle kendi asistanında bir DM taslağı hazırla.','Draft a DM here with an OpenAI API key or in your AI app with your existing subscription.')"></p>
               </div>
-              <button @click="openReel()" x-text="t('Video seç','Choose video')"></button>
+              <button @click="openReel()" x-text="t('Yöntem seç','Choose method')"></button>
             </section>
             <section
               class="panel stack templates"
@@ -1563,6 +1563,7 @@
                 <button class="danger" x-show="state.hasKey" @click="rotate(true)">
                   <span x-text="t('Anahtarı iptal et','Revoke key')"></span>
                 </button>
+                <button type="button" @click="openReel(true)" x-text="t('Reels rehberini aç','Open Reel guide')"></button>
               </div>
               <div class="panel stack">
                 <h2 x-text="t('Bağlantı ayarları','Connection settings')"></h2>
@@ -1627,14 +1628,69 @@
         <form x-ref="reelForm" @submit.prevent="reel.draft ? applyReel() : analyzeReel()">
           <div class="row dialog-top">
             <div>
-              <small>GPT-6.3 Astra</small>
+              <small x-text="reel.draft?'GPT-6.3 Astra':t('Otomasyonlar','Automations')"></small>
               <h2 id="reel-title" x-text="reel.draft?t('Kuralı gözden geçir','Review your rule'):t('Reels’ten kural oluştur','Create a rule from a Reel')"></h2>
             </div>
             <button type="button" class="icon" :disabled="reel.busy" :aria-label="t('Kapat','Close')" @click="$refs.reelModal.close()">
               <svg class="ic"><use href="#i-close"/></svg>
             </button>
           </div>
-          <fieldset class="stack" x-show="!reel.draft" :disabled="!!reel.draft || reel.busy">
+          <div class="reel-methods" x-show="!reel.draft" role="group" :aria-label="t('Yöntem','Method')">
+            <button type="button" @click="switchReel('api')" :disabled="reel.busy" :aria-pressed="reel.mode==='api'">
+              <svg class="ic"><use href="#i-key"/></svg>
+              <b x-text="t('API anahtarıyla','API key')"></b>
+              <small x-text="t('Panelde · Ücretli API','In dashboard · Paid API')"></small>
+            </button>
+            <button type="button" @click="switchReel('mcp')" :disabled="reel.busy" :aria-pressed="reel.mode==='mcp'">
+              <svg class="ic"><use href="#i-plug"/></svg>
+              <b x-text="t('Aboneliğinle · MCP','Subscription · MCP')"></b>
+              <small x-text="t('Asistanında · Plan limitleri','In your app · Plan limits')"></small>
+            </button>
+          </div>
+          <template x-if="reel.mode==='mcp'">
+            <fieldset class="stack reel-steps">
+              <label><b x-text="t('1. Asistanını seç','1. Choose your AI app')"></b>
+                <select x-model.number="reel.assistant" @change="reel.copied=''">
+                  <template x-for="(item,n) in reelClients" :key="item.label"><option :value="n" :selected="n===reel.assistant" x-text="item.label"></option></template>
+                </select>
+                <small x-text="t('OpenAI API anahtarı gerekmez. Video analizi ve MCP erişimi hesabına göre değişir.','No OpenAI API key required. Video and MCP access depend on your account.')"></small>
+              </label>
+              <div class="reel-step">
+                <b x-text="t('2. DropDM’i bağla','2. Connect DropDM')"></b>
+                <p x-text="state.hasKey?t('MCP anahtarın mevcut. Bağlantın hazırsa 3. adıma geç. Anahtarını yenileme.','MCP key exists. If connected, skip to step 3. Keep your existing key.'):t('MCP sunucun hazır. Önce AI’a bağla bölümünden DropDM anahtarını oluştur. Anahtarı sohbette paylaşma.','Your MCP server is ready. Generate a DropDM key in Connect AI first. Keep the key out of chat.')"></p>
+                <div class="field"><input x-ref="reelUrl" readonly :value="endpoint" aria-label="MCP URL"/>
+                  <button type="button" class="link" @click="copyReel('url')" :aria-label="t('MCP adresini kopyala','Copy MCP URL')">
+                    <svg class="ic"><use :href="reel.copied==='url'?'#i-check':'#i-copy'"/></svg>
+                  </button>
+                </div>
+                <p x-text="t(...reelClient.connect)"></p>
+                <small x-show="reelClient.label!=='ChatGPT'" x-text="t('Yapılandırmada MCP_API_KEY yazıyorsa kişisel dosyanda kendi DropDM anahtarınla değiştir. Anahtarı sohbete veya depoya koyma.','If you see MCP_API_KEY in the config, replace it in your private file with the DropDM key. Keep it out of chat and source control.')"></small>
+                <code x-show="reelClient.label==='Codex'" x-text="reelCommand"></code>
+                <button type="button" class="link" @click="openReelMcp()" x-text="t('MCP ayarlarını aç →','Open MCP settings →')"></button>
+              </div>
+              <div class="reel-step">
+                <b x-text="t('3. Hedefi seç ve içeriği sohbetine ekle','3. Choose the target and attach material in chat')"></b>
+                <select x-model="reel.target" @change="reel.copied=''" :aria-label="t('Hedef gönderi','Target post')">
+                  <option value="" x-text="t('Asistan hedefi bana sorsun','Ask me for the target')"></option>
+                  <option value="next" x-text="t('Sıradaki gönderi','Next post')"></option>
+                  <template x-for="p in reels" :key="p.id">
+                    <option :value="p.id" :selected="p.id===reel.target" x-text="(p.caption||'Reels')+' · '+p.id"></option>
+                  </template>
+                </select>
+                <p x-text="reelMediaHint"></p>
+                <small x-text="t('Hedef seçimi yalnızca kuralı belirler. DropDM bu yolda videoyu asistanına göndermez. Video desteği yoksa metni ve varsa ekran görüntüsünü kullan.','The target only sets the rule. DropDM does not send the video to your app here. If video is unavailable, use text and an optional screenshot.')"></small>
+              </div>
+              <div class="reel-step">
+                <b x-text="t('4. Metni gönder ve taslağı kontrol et','4. Send the prompt and review the draft')"></b>
+                <textarea rows="4" x-ref="reelPrompt" :aria-label="t('Hazır metin','Ready-to-use prompt')" :value="reelPrompt" readonly></textarea>
+                <p x-text="t('Metni sohbetine yapıştır. Kelimeyi, hedefi ve bağlantıyı doğruladıktan sonra duraklatılmış kayda izin ver. MCP yazma izni yoksa alanları elle aktar.','Paste in chat. Verify the keyword, target and link before approving a paused rule. Without MCP write access, copy the fields manually.')"></p>
+                <button type="button" @click="$refs.reelModal.close();go('rules')" x-text="t('Kaydettikten sonra kuralları yenile','Refresh rules after saving')"></button>
+              </div>
+              <small role="status" x-show="reel.copied" x-text="reel.copied==='manual'?t('Metin seçildi. Elle kopyala.','Selected. Copy manually.'):t('Kopyalandı','Copied')"></small>
+            </fieldset>
+          </template>
+          <fieldset class="stack" x-show="reel.mode==='api'&&!reel.draft" :disabled="reel.mode!=='api'||!!reel.draft || reel.busy">
+            <b x-text="t('1. GPT-6.3 Astra için video seç','1. Choose a video for GPT-6.3 Astra')"></b>
             <div class="segments">
               <button type="button" @click="reel.source='instagram';reel.error=''" :class="{selected:reel.source==='instagram'}">Instagram</button>
               <button type="button" @click="reel.source='file';reel.error=''" :class="{selected:reel.source==='file'}" x-text="t('MP4 yükle','Upload MP4')"></button>
@@ -1658,10 +1714,11 @@
               <small x-text="t('Taslak, sıradaki gönderiyi hedefler. Düzenleyicide değiştirebilirsin.','The draft targets your next post. You can change it in the editor.')"></small>
             </label>
             <label>
-              <span x-text="t('OpenAI API anahtarı','OpenAI API key')"></span>
+              <span x-text="t('2. OpenAI API anahtarını seç veya gir','2. Use a saved or one-time OpenAI API key')"></span>
               <input type="password" x-ref="reelKey" maxlength="512" autocomplete="off" :required="!reel.saved" :placeholder="reel.saved?t('Kayıtlı OpenAI anahtarını kullan','Use saved OpenAI key'):'sk-…'"/>
               <small x-text="t('Buraya girdiğin anahtar yalnızca bu analiz için kullanılır. DM asistanı ayarların değişmez.','A key entered here is used only for this analysis. Your DM assistant settings stay unchanged.')"></small>
             </label>
+            <b x-text="t('3. Ücreti onayla ve taslak oluştur','3. Accept API charges and generate a draft')"></b>
             <label class="check"><input type="checkbox" required x-model="reel.consent"/>
               <span x-text="t('Video ve sesin OpenAI’a gönderilmesini ve API ücretini kabul ediyorum.','I agree to send video and audio to OpenAI and accept API charges.')"></span>
             </label>
@@ -1688,7 +1745,8 @@
           <p class="reel-error" role="alert" x-show="reel.error" x-text="reelProblem"></p>
           <div class="row dialog-bottom">
             <button type="button" :disabled="reel.busy" @click="$refs.reelModal.close();edit()" x-text="t('Elle oluştur','Create manually')"></button>
-            <button class="primary" :disabled="reel.busy||(!reel.draft&&(!reel.consent||(reel.source==='instagram'&&!reel.id)))">
+            <button type="button" class="primary" x-show="reel.mode==='mcp'" @click="copyReel('prompt')" x-text="reel.copied==='prompt'?t('✓ Kopyalandı','✓ Copied'):t('Metni kopyala','Copy prompt')"></button>
+            <button class="primary" x-show="reel.mode==='api'" :disabled="reel.mode!=='api'||reel.busy||(!reel.draft&&(!reel.consent||(reel.source==='instagram'&&!reel.id)))">
               <span aria-live="polite" x-text="reel.busy?t('İnceleniyor…','Analyzing…'):reel.draft?t('Düzenleyicide aç','Open in editor'):t('Taslak oluştur','Generate draft')"></span>
             </button>
           </div>

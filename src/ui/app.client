@@ -582,10 +582,15 @@ function panel() {
     get reels() {
       return this.posts.filter(p => p.type === 'Reels')
     },
-    async openReel() {
-      this.reel = { source: 'instagram', id: '', link: '', saved: false, busy: false, consent: false }
+    reelReturn: null,
+    async openReel(fromSettings = false) {
+      const resume = fromSettings && this.reelReturn
+      const assistant = resume ? resume.assistant : fromSettings ? Math.max(0, this.reelClients.findIndex(c => c.tab === this.client)) : 0
+      this.reel = { mode: fromSettings ? 'mcp' : 'api', assistant, target: resume?.target || '', source: 'instagram', id: '', link: '', saved: false, busy: false, consent: false }
+      this.reelReturn = null
       this.$refs.reelForm.reset()
       this.$refs.reelModal.showModal()
+      this.$refs.reelModal.scrollTop = 0
       this.loadPosts()
       const settings = await this.api('services').catch(() => null)
       this.reel.saved = settings?.ai?.provider === 'openai' && settings.ai.hasKey
@@ -593,6 +598,48 @@ function panel() {
     closeReel() {
       this.$refs.reelForm.reset()
       this.reel = {}
+    },
+    get reelClients() { return reelGuide.clients },
+    get reelClient() { return this.reelClients[this.reel.assistant || 0] },
+    get reelCommand() {
+      return 'codex mcp add dropdm --url "' + this.endpoint + '" --bearer-token-env-var DROPDM_MCP_KEY'
+    },
+    switchReel(mode) {
+      if (this.reel.busy || this.reel.draft || mode === this.reel.mode) return
+      this.$refs.reelKey.value = ''
+      this.$refs.reelFile.value = ''
+      this.reel.consent = false
+      this.reel.error = this.reel.copied = ''
+      if (mode === 'mcp' && this.reel.source === 'instagram' && this.reel.id) this.reel.target = this.reel.id
+      this.reel.mode = mode
+      this.$refs.reelModal.scrollTop = 0
+    },
+    get reelPrompt() {
+      const id = this.reel.target
+      const target = id === 'next' ? this.t(...reelGuide.next)
+        : /^\d{1,40}$/.test(id) && this.reels.some(p => p.id === id)
+          ? this.t(...reelGuide.post) + JSON.stringify(id) + '.'
+          : this.t(...reelGuide.ask)
+      return this.t(...reelGuide.prompt) + '\n\n' + target
+    },
+    get reelMediaHint() { return this.t(...(this.reelClient.media || reelGuide.text)) },
+    async copyReel(kind) {
+      if (this.reel.mode !== 'mcp') return
+      const field = kind === 'url' ? this.$refs.reelUrl : this.$refs.reelPrompt
+      try {
+        await navigator.clipboard.writeText(field.value)
+        this.reel.copied = kind
+      } catch {
+        field.focus()
+        field.select()
+        this.reel.copied = 'manual'
+      }
+    },
+    openReelMcp() {
+      this.reelReturn = { assistant: this.reel.assistant, target: this.reel.target }
+      if (this.reelClient.tab) this.client = this.reelClient.tab
+      this.$refs.reelModal.close()
+      this.go('mcp')
     },
     get reelProblem() {
       return ({
@@ -608,7 +655,7 @@ function panel() {
       })[this.reel.error] || this.t('Video incelenemedi. Dosyayı ve bağlantını kontrol et.', 'Analysis failed. Check the video and your connection.')
     },
     async analyzeReel() {
-      if (this.reel.busy || !this.reel.consent) return
+      if (this.reel.mode !== 'api' || this.reel.busy || !this.reel.consent) return
       const body = new FormData()
       if (this.reel.source === 'instagram') {
         if (!this.reels.some(p => p.id === this.reel.id)) return

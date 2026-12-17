@@ -1437,6 +1437,14 @@ nav { gap: clamp(14px, 2vw, 32px) }
 .reel-layout figcaption { color: var(--copy); text-align: center; font-size: 13px; margin-top: 10px }
 .reel-chat { margin-top: 32px; padding: clamp(20px,3vw,36px); background: var(--pale); border-radius: 22px }
 .reel-chat p { margin: 10px 0 16px; max-width: 86ch }
+.reel-chat ol { padding-left: 22px; color: var(--copy); display: grid; gap: 6px }
+.reel-chat li::marker { color: var(--blue); font-weight: 700 }
+.reel-apps { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 }
+.reel-apps details { background: white; padding: 0 14px; border-radius: 12px; min-width: 0; max-width: 100%; border: 1px solid var(--line); overflow-wrap: anywhere }
+.reel-apps details[open] { flex-basis: 100% }
+.reel-chat .reel-apps summary { gap: 12px; font-size: 15px; padding: 7px 0; color: var(--ink) }
+.reel-chat .reel-apps summary::after { color: var(--blue); font-size: 18px }
+.reel-chat .reel-apps p { margin: 6px 0; font-size: 15px }
 .reel-chat a, #mcp .intro-text a, #updates .intro-text a { color: var(--blue); font-weight: 650 }
 .reel-chat summary { color: var(--blue); font-size: 17px; padding: 12px 0; font-weight: 650; cursor: pointer }
 .reel-chat summary::after { content: '+'; margin-left: auto; font-size: 24px }

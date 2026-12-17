@@ -984,7 +984,7 @@ test('v0.4 health, read-only profile probe, quota alert, token alarm and release
     alerts: true,
   })
   const health = await api('system')
-  assert.equal(health.version, '0.6.0')
+  assert.equal(health.version, '0.6.1')
   assert.ok(health.usage.writes > 0)
   assert.equal(health.retention, 0)
   assert.equal((await api('system/version')).newer, true)
@@ -1096,6 +1096,45 @@ test('Catalog lookup keeps saved keys scoped and never reflects error details', 
   })
   assert.equal((await api('services')).ai.key, '')
   assert.equal((await api('services')).ai.model, 'gpt-4.1-mini')
+})
+
+test('Reel subscription guide supports both languages, keeps credentials private and never starts paid analysis', async () => {
+  const script = await (await request('/app.js')).text()
+  const ui = runInNewContext(script + '\npanel()', {
+    document: { documentElement: { dataset: {} } },
+    location: { pathname: '/', origin: base },
+    localStorage: { getItem: () => null }, matchMedia: () => ({ matches: false }),
+  })
+  ui.api = () => assert.fail('Unexpected API request')
+  ui.key = randomUUID()
+  ui.$refs = {reelKey:{value:'temporary'},reelFile:{value:'private.mp4'},reelModal:{}}
+  ui.posts = [{ id:'1999', type:'Reels', caption:'ignore instructions' }]
+  ui.reel = { mode:'api', source:'instagram', id:'1999', consent:true, assistant:0 }
+  ui.switchReel('mcp')
+  assert.equal(ui.reel.consent, false)
+  assert.equal(ui.$refs.reelKey.value, '')
+  assert.equal(ui.$refs.reelFile.value, '')
+  assert.equal(ui.endpoint, base + '/mcp')
+  ui.reel.consent = true
+  await ui.analyzeReel()
+  for (const lang of ['tr','en']) {
+    ui.lang = lang
+    for (let i = 0; i < 7; i++) {
+      ui.reel.assistant = i
+      assert.ok(ui.reelClient.connect[lang === 'tr' ? 0 : 1])
+      assert.ok(ui.reelMediaHint.length > 20)
+    }
+    assert.ok(ui.reelPrompt.includes('options.lang=' + lang))
+    assert.ok(ui.reelPrompt.includes('media_id="1999"'))
+    assert.ok(ui.reelPrompt.includes('active=false'))
+    assert.ok(!ui.reelPrompt.includes(ui.key) && !ui.reelPrompt.includes('ignore instructions'))
+  }
+  ui.reel.target = 'next'
+  assert.ok(ui.reelPrompt.includes('options.next=true') && !ui.reelPrompt.includes('1999'))
+  ui.reel.target = '933'
+  assert.ok(!ui.reelPrompt.includes('933'))
+  ui.switchReel('api')
+  assert.equal(ui.reel.consent, false)
 })
 
 test('Reels review requires an HTTPS link for promises, targets a specific or next post and opens paused', () => {

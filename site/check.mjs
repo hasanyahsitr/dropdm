@@ -52,6 +52,9 @@ for (const [path, lang] of [
     assert.ok(html.includes('/assets/' + lang + '-reel-v6-'))
     assert.ok(html.includes('https://dropdm.example.com/mcp'))
     const prompt = html.split('id="reel-prompt"')[1].split('</textarea>')[0]
+    const reelApps = html.split('class="reel-apps"')[1].split('</div>')[0]
+    for (const name of ['Claude', 'Gemini', 'ChatGPT', 'Grok Build', 'Cursor', 'Antigravity', 'Codex'])
+      assert.ok(reelApps.includes('<summary>' + name + '</summary>'), name)
     for (const word of ['create_automation', 'active=false', 'options.next=true', 'media_id', lang === 'tr' ? 'onay' : 'approval']) assert.ok(prompt.includes(word))
     for (const [,path] of images) assert.match(path, /-[a-f0-9]{12}\.png$/)
     const guides = [...html.matchAll(/data-copy="(guide-[\w-]+)"/g)].map((match) => match[1])

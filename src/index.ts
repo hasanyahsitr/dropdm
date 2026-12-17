@@ -18,6 +18,7 @@ import oauth, { authorize } from './oauth'
 import page from './ui/index.html'
 import styles from './ui/style.css'
 import client from './ui/app.client'
+import reelGuide from './ui/reel-guide.json'
 
 const app = new Hono<App>()
 type Ctx = Context<App>
@@ -65,7 +66,8 @@ app.use('*', async (c, next) => {
   await next()
 })
 app.get('/style.css', (c) => c.body(styles, 200, { 'Content-Type': 'text/css; charset=utf-8' }))
-app.get('/app.js', (c) => c.body(client, 200, { 'Content-Type': 'text/javascript; charset=utf-8' }))
+const panelScript = 'const reelGuide = ' + JSON.stringify(reelGuide) + '\n' + client
+app.get('/app.js', (c) => c.body(panelScript, 200, { 'Content-Type': 'text/javascript; charset=utf-8' }))
 app.get('/', async (c) =>
   (await loggedIn(c)) && !(await get(c.env.DB, 'tested')) ? c.redirect('/setup') : c.html(page),
 )

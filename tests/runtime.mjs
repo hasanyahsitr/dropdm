@@ -29,7 +29,7 @@ export function start(measure = false) {
       outboundService: async (req) => {
         const url = new URL(req.url)
         if (url.href === 'https://raw.githubusercontent.com/hasanyahsitr/dropdm/main/package.json')
-          return Response.json({ version: '0.6.1' })
+          return Response.json({ version: '0.6.2' })
         if (url.href === 'https://test.cdninstagram.com/video.mp4') {
           if (req.headers.has('authorization')) return new Response(null, {status: 403})
           return new Response('0000ftypisom', { headers: { 'Content-Type': 'video/mp4', 'Content-Length': '12' } })
