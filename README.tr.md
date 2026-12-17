@@ -1,17 +1,27 @@
-# DropDM
+<h1 align="center"><a href="https://dropdm.aeonavis.io/"><img src="docs/showcase/tr-hero.png" width="100%" alt="DropDM · Instagram yorumundan özel mesaja"></a></h1>
 
-**Instagram yorumlarını özel mesaja dönüştür.** DropDM, kendi Cloudflare hesabında çalışan açık kaynaklı bir ManyChat alternatifidir. Her kurulum bir profesyonel Instagram hesabını yönetir.
+<p align="center"><a href="README.md"><strong>English</strong></a>　·　<a href="https://dropdm.aeonavis.io/#panel">Panel turu</a>　·　<a href="https://dropdm.aeonavis.io/#setup">Kurulum</a>　·　<a href="docs/MCP.md">MCP</a>　·　<a href="docs/UPGRADE.md">Güncelleme</a>　·　<a href="LICENSE">MIT</a></p>
 
-[English](README.md) · [Görsel rehber](https://dropdm.aeonavis.io/#setup) · [MCP bağlantısı](docs/MCP.md) · [Sürüm yükseltme](docs/UPGRADE.md) · [MIT lisansı](LICENSE)
+**DropDM**, kendi Cloudflare hesabında çalışan açık kaynaklı bir ManyChat alternatifidir. Profesyonel Instagram hesabındaki bir gönderiye **REHBER** yazanlara otomatik DM gönder, devam eden konuşmayı gelen kutundan devral ve bağlantı tıklamalarını takip et.
 
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hasanyahsitr/dropdm)
+<p align="center"><a href="https://deploy.workers.cloudflare.com/?url=https://github.com/hasanyahsitr/dropdm"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare Workers"></a></p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/inbox-tr-dark.png">
-  <img src="docs/inbox-tr.png" width="100%" alt="DropDM gelen kutusunda örnek atölye konuşması, yanıt süresi ve kişi etiketleri">
-</picture>
+Her kurulum bir profesyonel Instagram hesabını yönetir. [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) ve [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) kotaları içinde, ücretsiz workers.dev adresiyle **barındırma maliyeti 0 TL** olabilir. Kota dolunca gönderimler kesilebilir. VPS, PostgreSQL, Redis veya yapay zekâ aboneliği gerekmez. İsteğe bağlı yapay zekâ hizmetleri ücretli olabilir.
 
-[Workers Free](https://developers.cloudflare.com/workers/platform/limits/) ve [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) kotaları içinde, ücretsiz workers.dev adresiyle **barındırma maliyeti 0 TL** olabilir. Kota dolunca gönderimler kesilebilir. VPS, PostgreSQL, Redis veya yapay zekâ aboneliği gerekmez. İsteğe bağlı yapay zekâ hizmetleri ücretli olabilir.
+## Panel turu
+
+Bir atölye duyurusunu dört ekranda takip et. Görüntüler örnek verilerle hazırlandı. Büyütmek için bir görsele tıkla.
+
+<table>
+<tr>
+<td width="50%" valign="top"><strong>01　Otomasyonlar</strong><br>Atölye rehberi kuralını seç.<br><br><a href="docs/showcase/tr-rules.png"><img width="100%" src="docs/showcase/tr-rules.png" alt="Otomasyonlar"></a></td>
+<td width="50%" valign="top"><strong>02　Görsel akış</strong><br>İlk DM’i ve hızlı yanıtı önizle.<br><br><a href="docs/showcase/tr-editor-v5.png"><img width="100%" src="docs/showcase/tr-editor-v5.png" alt="Görsel akış"></a></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><strong>03　Gelen kutusu</strong><br>Katılımcının sorusunu yanıtla.<br><br><a href="docs/showcase/tr-inbox.png"><img width="100%" src="docs/showcase/tr-inbox.png" alt="Gelen kutusu"></a></td>
+<td width="50%" valign="top"><strong>04　Dönüşümler</strong><br>Yanıtları ve bağlantı tıklamalarını izle.<br><br><a href="docs/showcase/tr-overview-v5.png"><img width="100%" src="docs/showcase/tr-overview-v5.png" alt="Dönüşümler"></a></td>
+</tr>
+</table>
 
 ## Bir yorumdan rezervasyona
 

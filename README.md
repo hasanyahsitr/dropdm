@@ -1,17 +1,27 @@
-# DropDM
+<h1 align="center"><a href="https://dropdm.aeonavis.io/en/"><img src="docs/showcase/en-hero.png" width="100%" alt="DropDM · From Instagram comments to DMs"></a></h1>
 
-**Turn Instagram comments into private conversations.** DropDM is an open-source ManyChat alternative that runs in your Cloudflare account. Each deployment manages one professional Instagram account.
+<p align="center"><a href="README.tr.md"><strong>Türkçe</strong></a>　·　<a href="https://dropdm.aeonavis.io/en/#panel">Dashboard tour</a>　·　<a href="https://dropdm.aeonavis.io/en/#setup">Setup guide</a>　·　<a href="docs/MCP.md">MCP</a>　·　<a href="docs/UPGRADE.md">Upgrade</a>　·　<a href="LICENSE">MIT</a></p>
 
-[**Türkçe**](README.tr.md) · [Visual guide](https://dropdm.aeonavis.io/en/#setup) · [Connect MCP](docs/MCP.md) · [Upgrade](docs/UPGRADE.md) · [MIT license](LICENSE)
+**DropDM** is an open-source ManyChat alternative on your own Cloudflare account. Send an automatic DM when someone comments **GUIDE** on a post, pick up the conversation in your inbox and track link clicks.
 
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hasanyahsitr/dropdm)
+<p align="center"><a href="https://deploy.workers.cloudflare.com/?url=https://github.com/hasanyahsitr/dropdm"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare Workers"></a></p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/inbox-en-dark.png">
-  <img src="docs/inbox-en.png" width="100%" alt="A sample workshop conversation in DropDM with reply time remaining and contact tags">
-</picture>
+Each deployment manages one professional Instagram account. **Hosting can cost 0 TL** within the [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) and [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) quotas. Use the included workers.dev domain. Exceeding free limits can interrupt delivery. No VPS, PostgreSQL, Redis or AI subscription is required. Optional AI clients or APIs may cost extra.
 
-**Hosting can cost 0 TL** within the [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) and [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) quotas. Use the included workers.dev domain. Exceeding free limits can interrupt delivery. No VPS, PostgreSQL, Redis or AI subscription is required. Optional AI clients or APIs may cost extra.
+## Dashboard tour
+
+Follow a workshop announcement across four screens. All screenshots use sample data. Click any image to enlarge it.
+
+<table>
+<tr>
+<td width="50%" valign="top"><strong>01　Automations</strong><br>Choose the workshop rule.<br><br><a href="docs/showcase/en-rules.png"><img width="100%" src="docs/showcase/en-rules.png" alt="Automations"></a></td>
+<td width="50%" valign="top"><strong>02　Visual editor</strong><br>Preview the first DM and quick reply.<br><br><a href="docs/showcase/en-editor-v5.png"><img width="100%" src="docs/showcase/en-editor-v5.png" alt="Visual editor"></a></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><strong>03　Inbox</strong><br>Answer a follow-up question.<br><br><a href="docs/showcase/en-inbox.png"><img width="100%" src="docs/showcase/en-inbox.png" alt="Inbox"></a></td>
+<td width="50%" valign="top"><strong>04　Conversions</strong><br>Track replies and link clicks.<br><br><a href="docs/showcase/en-overview-v5.png"><img width="100%" src="docs/showcase/en-overview-v5.png" alt="Conversions"></a></td>
+</tr>
+</table>
 
 ## From a comment to a booking
 
