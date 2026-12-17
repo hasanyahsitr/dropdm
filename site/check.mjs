@@ -47,7 +47,12 @@ for (const [path, lang] of [
       assert.ok(html.includes('id="view-' + screen + '"'))
     }
     const images = [...html.matchAll(/src="(\/assets\/[^"]+\.png)"/g)]
-    assert.equal(images.length, 14)
+    assert.equal(images.length, 15)
+    assert.ok(html.includes('id="reels"') && html.includes('href="#reels"'))
+    assert.ok(html.includes('/assets/' + lang + '-reel-v6-'))
+    assert.ok(html.includes('https://dropdm.example.com/mcp'))
+    const prompt = html.split('id="reel-prompt"')[1].split('</textarea>')[0]
+    for (const word of ['create_automation', 'active=false', 'options.next=true', 'media_id', lang === 'tr' ? 'onay' : 'approval']) assert.ok(prompt.includes(word))
     for (const [,path] of images) assert.match(path, /-[a-f0-9]{12}\.png$/)
     const guides = [...html.matchAll(/data-copy="(guide-[\w-]+)"/g)].map((match) => match[1])
     assert.equal(new Set(guides).size, 15)

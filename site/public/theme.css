@@ -1420,6 +1420,35 @@ nav { gap: clamp(14px, 2vw, 32px) }
   text-transform: none;
 }
 .launch a:hover { color: #fff; background: var(--blue) }
+.reel-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1.08fr) minmax(0,1fr);
+  align-items: center;
+  gap: clamp(26px,5vw,76px);
+}
+.reel-layout h3 { margin: 24px 0 12px }
+.reel-layout ol { display: grid; gap: 12px; color: var(--copy); padding-left: 24px }
+.reel-layout li { padding-left: 6px }
+.reel-layout li::marker { color: var(--blue); font-weight: 700 }
+.reel-layout figure { min-width: 0; margin: 0 }
+.reel-layout .panel-zoom { aspect-ratio: auto; border-radius: 16px }
+.reel-layout .panel-zoom img { height: auto }
+.reel-layout .panel-zoom .ic { top: 20%; right: 5% }
+.reel-layout figcaption { color: var(--copy); text-align: center; font-size: 13px; margin-top: 10px }
+.reel-chat { margin-top: 32px; padding: clamp(20px,3vw,36px); background: var(--pale); border-radius: 22px }
+.reel-chat p { margin: 10px 0 16px; max-width: 86ch }
+.reel-chat a, #mcp .intro-text a, #updates .intro-text a { color: var(--blue); font-weight: 650 }
+.reel-chat summary { color: var(--blue); font-size: 17px; padding: 12px 0; font-weight: 650; cursor: pointer }
+.reel-chat summary::after { content: '+'; margin-left: auto; font-size: 24px }
+.reel-chat details[open] summary::after { content: '−' }
+.reel-chat details[open] { padding-bottom: 16px }
+.reel-chat textarea { width: 100%; display: block; margin: 14px 0; border: 1px solid var(--line); border-radius: 12px; padding: 14px; font: inherit; color: var(--ink); resize: vertical }
+.reel-chat .sources { margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 16px }
+#mcp .intro-text { overflow-wrap: anywhere; margin-bottom: 12px }
+@media (max-width: 800px) {
+  .reel-layout { grid-template-columns: minmax(0,1fr) }
+  .reel-layout figure { max-width: 500px; margin-inline: auto }
+}
 .showcase {
   display: grid;
   grid-template-columns: minmax(245px, .43fr) minmax(0, 1fr);

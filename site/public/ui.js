@@ -16,7 +16,7 @@ document.addEventListener('click', (e) => {
 })
 function langLink() {
   const hash = location.hash
-  $('#lang').hash = /^#(panel|editor|inbox|overview|updates|features|examples|capacity|mcp|integrations|n8n|make|zapier|telegram|sheets|byok-(gemini|openai|claude|grok)|agent|help|setup|compare|safety)$/.test(hash)
+  $('#lang').hash = /^#(reels|panel|editor|inbox|overview|updates|features|examples|capacity|mcp|integrations|n8n|make|zapier|telegram|sheets|byok-(gemini|openai|claude|grok)|agent|help|setup|compare|safety)$/.test(hash)
     ? hash
     : ''
 }
