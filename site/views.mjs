@@ -2,7 +2,7 @@ import { prompts } from './prompts.mjs'
 import { readFileSync } from 'node:fs'
 import { guides, useCases } from './more.mjs'
 import { capacity } from './capacity.mjs'
-import { icon as i, mark, landscape, avatar } from './icons.mjs'
+import { icon as i, mark, openingMark, landscape, avatar } from './icons.mjs'
 export const origin = 'https://dropdm.aeonavis.io'
 export const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 export const repo = 'https://github.com/hasanyahsitr/dropdm'
@@ -40,7 +40,7 @@ export function page(lang, privacy, body) {
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/mark.svg"><link rel="alternate" hreflang="x-default" href="${origin + url('tr', privacy)}"><link rel="alternate" hreflang="tr" href="${origin + url('tr', privacy)}"><link rel="alternate" hreflang="en" href="${origin + url('en', privacy)}">
 <link rel="stylesheet" href="/theme.css"><script src="/ui.js" defer></script></head>
-<body><header><div class="wrap top"><a class="brand" href="${home}">${mark}</a>
+<body><header><div class="wrap top"><a class="brand" href="${home}">${privacy ? mark : openingMark}</a>
 <nav id="nav" aria-label="${t('Ana menü', 'Main menu')}">
 ${[
   ['panel', t('Panel','Dashboard')],

@@ -1,4 +1,4 @@
-<h1 align="center"><a href="https://dropdm.aeonavis.io/en/"><img src="docs/showcase/en-hero.png" width="100%" alt="DropDM · From Instagram comments to DMs"></a></h1>
+<h1 align="center"><a href="https://dropdm.aeonavis.io/en/"><img src="docs/showcase/en-intro.svg" width="100%" alt="DropDM · From Instagram comments to DMs"></a></h1>
 
 <p align="center"><a href="README.tr.md"><strong>Türkçe</strong></a>　·　<a href="https://dropdm.aeonavis.io/en/#panel">Dashboard tour</a>　·　<a href="https://dropdm.aeonavis.io/en/#setup">Setup guide</a>　·　<a href="docs/MCP.md">MCP</a>　·　<a href="docs/UPGRADE.md">Upgrade</a>　·　<a href="LICENSE">MIT</a></p>
 

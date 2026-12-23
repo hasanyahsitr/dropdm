@@ -1075,7 +1075,7 @@ footer .row,
     font-size: 22px;
     gap: 7px;
   }
-  .brand img {
+  .brand img, .brand .opening-mark {
     width: 31px;
     height: 31px;
   }
@@ -1576,3 +1576,32 @@ nav { gap: clamp(14px, 2vw, 32px) }
 #lightbox img { cursor: zoom-in; object-fit: contain }
 #lightbox.enlarged img { cursor: zoom-out; max-width: none; max-height: none; width: max(135vw, 880px) }
 #lightbox.enlarged .image-scroll { width: 95vw }
+
+/* Assemble the logo once, independently of page readiness. */
+@media (prefers-reduced-motion: no-preference) {
+  .opening-mark {
+    overflow: visible;
+    animation: mark-dock .76s cubic-bezier(.2,.68,.15,1) both;
+  }
+  .opening-mark path {
+    transform-origin: center;
+    animation: mark-bubble .52s .07s cubic-bezier(.15,.74,.19,1) both;
+  }
+  .opening-mark path:last-child {
+    animation: mark-fly .56s .18s cubic-bezier(.15,.76,.17,1) both;
+  }
+}
+@keyframes mark-dock {
+  0% { transform: perspective(95px) rotateY(-62deg) rotate(-21deg) scale(.72) }
+  70% { transform: perspective(95px) rotateY(12deg) rotate(5deg) scale(1.08) }
+  100% { transform: perspective(95px) rotateY(0deg) rotate(0deg) scale(1) }
+}
+@keyframes mark-bubble {
+  from { opacity: 0; transform: translateX(-9px) scale(.7) }
+  to { opacity: 1; transform: none }
+}
+@keyframes mark-fly {
+  0% { opacity: 0; transform: translate(-19px,14px) rotate(26deg) scale(.54) }
+  68% { opacity: 1; transform: translate(2px,-1px) rotate(-5deg) scale(1.12) }
+  100% { opacity: 1; transform: none }
+}

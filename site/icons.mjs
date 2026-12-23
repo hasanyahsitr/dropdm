@@ -26,6 +26,11 @@ const paths = {
 export const icon = (k) =>
   '<svg class="ic ' + k + '" aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[k] + '"/></svg>'
 export const mark = '<img src="/mark.svg" width="36" height="36" alt="">DropDM'
+export const openingMark = `<svg class="opening-mark" width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
+  <rect width="40" height="40" rx="13" fill="#3056fc"/>
+  <path fill="white" d="M7 8h13a12 12 0 0 1 0 24h-4l-9 3 2-7q-2-3-2-8Z"/>
+  <path fill="#3056fc" d="M10 20 27 13 21 28 18 22 24 16 16 21Z"/>
+</svg>DropDM`
 export const landscape =
   '<svg class="portrait" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="#ffd28b"/><circle cx="32" cy="15" r="8" fill="#fff1d3"/><path fill="#cd5f45" d="M0 38 21 13 48 46v2H0Z"/><path fill="#34304b" d="M0 33 14 22 48 48H0Z"/><path fill="#584f94" d="m0 46 38-22 10 7v17H0Z"/></svg>'
 export const avatar =
