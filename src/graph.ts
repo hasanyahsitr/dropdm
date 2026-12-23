@@ -34,7 +34,7 @@ async function requestGraph(
   path: string,
   body?: unknown,
   trace?: Detail,
-  profileCheck = false,
+  mode: 'normal' | 'probe' | 'portrait' = 'normal',
 ) {
   if (trace) trace.graph = usesInstagramGraph(auth) ? 'instagram' : 'facebook'
   const base = usesInstagramGraph(auth)
@@ -44,7 +44,7 @@ async function requestGraph(
     method: body ? 'POST' : 'GET',
     headers: { Authorization: 'Bearer ' + auth.token, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(mode === 'portrait' ? 4000 : 8000),
   })
   if (trace) trace.metaStatus = res.status
   const data = await res.json<{
@@ -52,6 +52,7 @@ async function requestGraph(
     data?: Media[]
     is_user_follow_business?: boolean
     username?: string
+    profile_pic?: string | null
     id?: string
     account_type?: string
     success?: boolean
@@ -69,16 +70,38 @@ async function requestGraph(
     const reason = classify(code, msg)
     // Permission errors may be specific to just one recipient or optional field.
     if (trace) trace.reason = reason
-    if (!profileCheck && (reason === 'blocked' || reason === 'token'))
+    if (mode === 'normal' && (reason === 'blocked' || reason === 'token'))
       await pause(auth.env, reason, code)
     // Never replay an ambiguous POST (timeout, 5xx or missing message id).
     const delay = Number(res.headers.get('Retry-After') ?? 1)
+    if (mode === 'normal' && body && (res.status === 429 || reason === 'limit')) {
+      const seconds = Number.isFinite(delay) && delay > 0 && res.headers.has('Retry-After')
+        ? Math.min(86400, Math.ceil(delay)) : res.status === 429 && !trace?.retried ? 1 : 60
+      await auth.env.DB.prepare(`INSERT INTO settings(key,value) VALUES('queue_until',unixepoch()+?)
+        ON CONFLICT(key) DO UPDATE SET value=excluded.value
+        WHERE CAST(settings.value AS INTEGER)<CAST(excluded.value AS INTEGER)`).bind(seconds).run()
+    }
     if (res.status === 429 && data.error && !data.message_id && delay >= 0 && delay <= 2)
       throw new Throttled(detail, Math.max(1, delay))
     throw new MetaError(detail)
   }
   return data
 }
+
+// Profile visibility is recipient-specific. A failed photo lookup must never pause DMs.
+export async function portrait(auth: Account, user: string) {
+  if (await get(auth.env.DB, 'access_pause')) return { url: '', backoff: true }
+  const trace: Detail = { event: 'entry', result: 'portrait' }
+  try {
+    const { profile_pic } = await requestGraph(auth, user + '?fields=profile_pic', undefined, trace, 'portrait')
+    const allowed = typeof profile_pic === 'string' && /^https:\/\/[\w.-]+\.(cdninstagram\.com|fbcdn\.net)\//i.test(profile_pic)
+    return { url: allowed ? profile_pic : '' }
+  } catch {
+    // Stop this tab's background lookups on network or account-wide errors.
+    return { url: '', backoff: !['permission', 'parameter'].includes(trace.reason || '') }
+  }
+}
+
 export async function probe(auth: Account) {
   const { env } = auth
   const prior = await get(env.DB, 'access_pause')
@@ -91,7 +114,7 @@ export async function probe(auth: Account) {
       instagram ? 'me?fields=id,username,account_type' : auth.account + '?fields=id,username',
       undefined,
       trace,
-      true,
+      'probe',
     )
     if (!profile.username || !profile.id || (instagram && !profile.account_type))
       throw new MetaError('Profile incomplete')

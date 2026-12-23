@@ -1,8 +1,8 @@
-# DropDM v0.6.2
+# DropDM v0.7.0
 
 ## Türkçe
 
-0.6.1’den geçişte yeni tablo, gizli anahtar veya manuel SQL gerekmez. Aynı D1 ve Worker üzerinde devam et. Koruma durumu gerektiğinde mevcut settings tablosuna yazılır. Telegram uyarıları mevcut tercihine bağlıdır. Kurulum → 4. adımda gerçek teslimatı ayrıca doğrula.
+0.6.2’den geçerken aynı Worker, D1, `ADMIN_PASSWORD` ve dakikalık zamanlayıcıyı koru. İlk istekte `delivery_queue` tablosu ve indeksleri otomatik eklenir. Elle SQL çalıştırma veya veritabanını sıfırlama. Sistem ve bakım ekranında kuyruğu kontrol et. Parola değişikliği veya eski sürüme dönüş öncesinde bekleyen ve işlenen sayılarının sıfıra inmesini bekle. Önceki sürüm yeni kuyruğu işlemez. D1 geri yüklemesi, seçilen andan sonraki kayıtları kaybettirir.
 
 ### Mevcut kurulum
 
@@ -22,7 +22,7 @@
 
 ## English
 
-Upgrading from 0.6.1 needs no new tables, secrets or manual SQL. Keep your Worker and D1 binding. Protection uses the existing settings table and respects your Telegram alert preference. Verify actual delivery separately in setup step 4.
+Keep the same Worker, D1, `ADMIN_PASSWORD` and one-minute trigger when upgrading from 0.6.2. The first request adds `delivery_queue` and indexes automatically. No reset or manual SQL is needed. Check the queue in System & maintenance. Drain waiting and in-progress jobs before changing credentials or rolling back. Older versions ignore the new queue. Restoring D1 discards newer writes.
 
 ### Existing installations
 

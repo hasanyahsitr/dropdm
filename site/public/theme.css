@@ -1557,7 +1557,7 @@ nav { gap: clamp(14px, 2vw, 32px) }
 #lightbox button { background: #fff; color: var(--ink); box-shadow: 0 2px 12px #10162630 }
 @media (max-width: 980px) {
   .showcase { grid-template-columns: minmax(0,1fr); gap: 22px; margin-top: 24px }
-  .screen-list [role="group"] { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px }
+  .screen-list [role="group"] { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px }
   .screen-choice { flex-direction: column; font-size: clamp(12px,2.6vw,16px); text-align: center; gap: 6px; padding: 10px 2px; margin: 0 }
   .screen-choice .ic:last-child { display: none }
   .screen-choice[aria-pressed="true"] { box-shadow: inset 0 -3px var(--blue) }

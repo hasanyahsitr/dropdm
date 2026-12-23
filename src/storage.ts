@@ -1,6 +1,6 @@
 import schema from '../schema.sql'
 
-export type Env = { DB: D1Database; ADMIN_PASSWORD: string }
+export type Env = { DB: D1Database; ADMIN_PASSWORD: string; queries?: () => number }
 export type App = { Bindings: Env }
 type Credentials = { token: string; secret: string; account: string }
 export type Account = Credentials & { readonly env: Env }
@@ -75,13 +75,25 @@ async function accountKey(env: Env, context: string) {
 // This HKDF context must stay stable for existing encrypted accounts.
 const legacy = 'opendm:account:v1'
 export async function seal(env: Env, context: string, account: unknown) {
+  return sealValue(await accountKey(env, context), account)
+}
+// One salt lookup per signed batch. Each event still gets a fresh IV.
+export async function sealBatch(env: Env, context: string, values: unknown[]) {
+  const key = await accountKey(env, context)
+  return Promise.all(values.map(value => sealValue(key, value)))
+}
+async function sealValue(key: CryptoKey, account: unknown) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const sealed = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
-    await accountKey(env, context),
+    key,
     bytes.encode(JSON.stringify(account)),
   )
-  return btoa(String.fromCharCode(...iv, ...new Uint8Array(sealed)))
+  const data = new Uint8Array(sealed)
+  let binary = String.fromCharCode(...iv)
+  for (let i = 0; i < data.length; i += 8192)
+    binary += String.fromCharCode(...data.subarray(i, i + 8192))
+  return btoa(binary)
 }
 export async function saveAccount(env: Env, { token, secret, account }: Credentials) {
   const value = await seal(env, legacy, { token, secret, account })

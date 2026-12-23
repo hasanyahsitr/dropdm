@@ -29,7 +29,7 @@ export function start(measure = false) {
       outboundService: async (req) => {
         const url = new URL(req.url)
         if (url.href === 'https://raw.githubusercontent.com/hasanyahsitr/dropdm/main/package.json')
-          return Response.json({ version: '0.6.3' })
+          return Response.json({ version: '0.7.1' })
         if (url.href === 'https://test.cdninstagram.com/video.mp4') {
           if (req.headers.has('authorization')) return new Response(null, {status: 403})
           return new Response('0000ftypisom', { headers: { 'Content-Type': 'video/mp4', 'Content-Length': '12' } })
@@ -205,6 +205,13 @@ export function start(measure = false) {
           const { code, message } = external.metaFailure
           return Response.json({ error: { code, message } }, { status: 400 })
         }
+        if (url.search === '?fields=profile_pic' && req.method === 'GET') {
+          const user = url.pathname.split('/').pop()
+          return Response.json({
+            profile_pic: user === '91002' ? 'https://example.com/external.jpg'
+              : user === '91003' ? null : 'https://test.cdninstagram.com/' + user + '.jpg',
+          })
+        }
         if (url.pathname + url.search === profile && external.tokenFailed)
           return Response.json({ error: { code: 190, message: 'Expired' } }, { status: 400 })
         if (url.pathname + url.search === profile && req.method === 'GET')
@@ -255,6 +262,8 @@ export function start(measure = false) {
             external.throttled = true
             return Response.json({ error: { code: 4, message: 'Rate limited' } }, { status: 429 })
           }
+          if (data.recipient.comment_id === '77999')
+            return Response.json({ error: { code: 4, message: 'Rate limited' } }, { status: 429, headers: { 'Retry-After': '90' } })
           if (data.recipient.comment_id === '99889')
             return Response.json({ error: { code: 2, message: 'Uncertain' } }, { status: 503 })
           if (['99', '699'].includes(data.recipient.comment_id))

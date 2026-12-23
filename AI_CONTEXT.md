@@ -1,6 +1,6 @@
 # DropDM · Yapay zekâ için proje devir notu
 
-**17 Aralık 2026 · v0.6.2 · MIT · Hasan Yahşi**
+**23 Aralık 2026 · v0.7.0 · MIT · Hasan Yahşi**
 
 DropDM, profesyonel Instagram hesapları için açık kaynaklı DM otomasyonu sağlar. Her kurulum bir Instagram hesabını yönetir. Kullanıcı uygulamayı kendi Cloudflare hesabında çalıştırır. Ücretsiz barındırma Cloudflare kotalarıyla sınırlıdır. İsteğe bağlı dış hizmetlerin ücretleri ayrı olabilir.
 
@@ -10,6 +10,7 @@ DropDM, profesyonel Instagram hesapları için açık kaynaklı DM otomasyonu sa
 - v0.6.1 [ortak Reels rehberi](src/ui/reel-guide.json) panel ve tanıtım sitesinde yedi istemciye özel yönergeler içerir. Abonelik yolunda kullanıcı videoyu veya metni kendi asistanına ekler. MCP onayla duraklatılmış kural yazabilir. Bu yol OpenAI API çağrısı yapmaz.
 - v0.6.0 ile [Reels’ten kural taslağı](src/reels.ts) eklendi. Yönetici onayıyla `POST /api/reels/draft` seçilen video ve sesi OpenAI Files ve Responses API üzerinden GPT-6.3 Astra’ya iletir. D1 şeması değişmedi. DM asistanı ayrı çalışır. Gerçek API denemesi ücretlidir.
 - v0.5.0 sürümünde yeni gelen kutusu, bildirimler, görsel akış, sektör şablonları, dönüşüm grafikleri ve gönderim sorunları ekranı var. contact_info, extra_sends, inbox_settings ve reviewed_errors tabloları ilk açılışta eklenir. Önceki sürümün D1 bağlantısını ve parolasını koru.
+- [v0.7.0](https://github.com/hasanyahsitr/dropdm/releases/tag/v0.7.0) şifreli D1 kuyruğu, yoğunluk kontrolü, kuyruk teşhisi ve profil fotoğraflı gelen kutusunu ekler.
 - [v0.6.2](https://github.com/hasanyahsitr/dropdm/releases/tag/v0.6.2) kurulum kontrol listesi, SMS yardımını, Meta teşhisini, erişim korumasını, Telegram kesinti ve dönüş uyarılarını ve yayın öncesi DM testini içerir. `settings.access_pause` aktifken gönderim yapılmaz. Gerçek teslimat ikinci hesapta elle doğrulanır.
 
 - [Tanıtım sitesi](https://dropdm.aeonavis.io/), [kurulum merkezi](https://dropdm.aeonavis.io/#setup), [MCP](https://dropdm.aeonavis.io/#mcp) ve [entegrasyonlar](https://dropdm.aeonavis.io/#integrations) herkese açıktır. Yönetim paneli ayrı bir Worker içinde çalışır.
@@ -50,8 +51,8 @@ Tüm yollar depo köküne göredir.
 - **BYOK** gelen DM’lere cevap vermek içindir. Gemini, OpenAI, Claude veya Grok sağlayıcılarından biri seçilir. Uygun bir kural bulunmadığında, özellik açıksa, 24 saatlik pencere ve kişi başına dakikada bir istek sınırı uygulanır.
 - **Model seçimi** için yönetici oturumuyla `POST /api/services/models` çağrılır. Girilen veya aynı sağlayıcıya kayıtlı anahtarla liste alınır. Bu işlem mesaj üretmez. Listeleme izni yoksa elle giriş yapılabilir. Otomasyon simgeleri tetikleyici türüne ve gönderi hedefine göre değişir. Çift ok ikinci mesajı gösterir.
 - **Giden webhook** tek hedef destekler. n8n, Make veya Zapier’e olay aktarılabilir. Mevcut URL’nin üzerine yazmadan önce etkisini kontrol et. Telegram bildirimleri ve Google Sheets aktarımı ayrı çalışır.
-- **Teslimat** için kalıcı bir kuyruk yoktur. Açılış ve son DM’de açıkça reddedilen kısa 429 yanıtı bir kez daha denenebilir. Belirsiz teslimatı otomatik tekrar etme. Dakikalık zamanlayıcı çalıştırma başına en fazla üç bekleyen iş işler.
-- **Kota** ekranı bu kurulumun tahminidir. Site hesaplayıcısında eşleşmeyen yorum, tek DM ve iki DM için yaklaşık 5, 24 ve 51 D1 satır yazımı kullanılır. Şema veya akış değişirse ölçümü yeniden çalıştır.
+- **Teslimat** için D1’de delivery_queue kullanılır. 15 dakika bekleyen veya 5 dakika işlemde kalan işlerin içeriklerini silip incelemeye ayır. STOP önceliklidir. Belirsiz teslimatı tekrarlama. Dakikalık zamanlayıcı, sorgu bütçesi içinde kuyruktan ve planlı işlerden altışar adede kadar iş alır.
+- **Kota** ekranı bu kurulumun tahminidir. Site hesaplayıcısında eşleşmeyen yorum, tek DM ve iki DM için yaklaşık 12, 31 ve 65 D1 satır yazımı kullanılır. Şema veya akış değişirse ölçümü yeniden çalıştır.
 
 ## Canlı veriyi koru
 

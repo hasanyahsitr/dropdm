@@ -8,6 +8,17 @@
 
 Each deployment manages one professional Instagram account. **Hosting can cost 0 TL** within the [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) and [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) quotas. Use the included workers.dev domain. Exceeding free limits can interrupt delivery. No VPS, PostgreSQL, Redis or AI subscription is required. Optional AI clients or APIs may cost extra.
 
+## [v0.7.0 · Delivery queue and inbox](https://github.com/hasanyahsitr/dropdm/releases/tag/v0.7.0)
+
+Open **System & maintenance** to see waiting events, work in progress, scheduled messages and recent issues. [See the queue](https://dropdm.aeonavis.io/en/#queue) · [Upgrade safely](docs/UPGRADE.md#english)
+
+![Queue status and troubleshooting](site/public/assets/en-queue-v7.png)
+
+- Signed events are stored in D1 before acknowledgment. Message content is encrypted while queued. Successful jobs leave the queue immediately.
+- Up to six regular jobs run concurrently, dropping to two at 80% of the estimated daily free allowance. STOP takes priority. The minute timer picks up pending work within its query budget.
+- After 15 minutes waiting or five minutes in progress, unfinished jobs go to review. The queue clears content and recipient identifiers and keeps diagnostics for up to 24 hours from arrival. Check Instagram before responding manually.
+- The inbox shows profile photos when Meta permits, with initials as a fallback. The new connection tabs bring setup, integrations, maintenance and MCP together.
+
 ## [v0.6.2 · Pre-launch checks](https://github.com/hasanyahsitr/dropdm/releases/tag/v0.6.2)
 
 1. **Setup → 1** covers professional accounts, developer verification, roles, permissions and alternative sign-in options when SMS fails.
@@ -66,7 +77,7 @@ Allow about five minutes with your accounts and permissions ready. Meta onboardi
 
 1. After setup, select **Automations → TESTDM**, review the target and save. Comment TESTDM from another eligible account. The first test needs no MCP or AI account.
 2. Try **Price inquiry** or **Appointments**. Add optional buttons, consent-based email collection, inbox handoff or tracked links.
-3. **Settings · Integrations** starts disabled. Save each card separately. Tests use saved values. Blank secret fields retain existing credentials.
+3. **Integrations** starts disabled. Save each card separately. Tests use saved values. Blank secret fields retain existing credentials.
 
 ## Dashboard
 
@@ -76,6 +87,7 @@ Search automations by name, keyword or media ID. The editor previews the opening
 
 ### Inbox
 
+- Visible conversations can load profile pictures from Meta for contacts who have messaged you and have not opted out. Initials are the fallback. Lookups use API quota. Photo URLs stay out of D1 and your browser loads the images directly from Meta.
 - **Can reply** filters conversations with an open 24-hour window. The countdown starts at the last incoming DM. STOP and DURDUR block delivery.
 - **Edit contact** lets you change tags, custom fields and automation status. Save to apply. Deleting the contact and history requires confirmation.
 - Search and filters cover 100 contacts on the current page plus a pinned conversation if present. D1 keeps the last 50 messages per person. While visible, the dashboard checks for changes every 30 seconds. The bell lists up to 20 unread conversations. Selecting a chat marks its messages read.
@@ -115,7 +127,7 @@ The Worker sends the selected video with its audio to [OpenAI video understandin
 - **Automations** supports post and Reel comments, live comments, DM keywords and fallback, story replies and mentions, conversation starters, referral links and ads. Each user gets one opening per rule by default. DM keyword matches take precedence over fallback.
 - Pick from the latest ten posts, enter a media ID or bind to the next post. The next-post check looks for the first new item among the latest ten on comments and every five minutes. Match any text or exclude comma-separated terms.
 - Add a second opening for a randomized 50/50 A/B test. Add up to five lines for a public reply. One line is picked at random only after Meta accepts the opening DM.
-- Branch on up to two Quick Replies. Optional follow checks allow one invitation and one retry. An unavailable status continues by default. Disable fail_open for strict checks. Specify why you collect email so recipients can consent or type SKIP. Delays and one non-click reminder require interaction and expire after 24 hours. A one-minute cron drains up to three jobs per run. Cleanup and busy queues can delay delivery.
+- Branch on up to two Quick Replies. Optional follow checks allow one invitation and one retry. An unavailable status continues by default. Disable fail_open for strict checks. Specify why you collect email so recipients can consent or type SKIP. Delays and one non-click reminder require interaction and expire after 24 hours. The one-minute timer processes up to six scheduled jobs per run within the database query budget. Cleanup and busy queues can delay delivery.
 - Optional tracking redirects the first HTTPS link of the final message. CTR counts unique visited links over tracked deliveries. Known preview bots are filtered, but visits do not prove human engagement. Cards separate opening DMs, Quick Replies, clicks and public replies. Global totals count opening and second DMs.
 - **Meta tools** requires the corresponding [webhook fields](https://developers.facebook.com/documentation/instagram-platform/webhooks/fields) in your Meta app. Enable `live_comments`, `messaging_postbacks` and `messaging_referral` before subscribing. Publishing one to four active starters replaces existing questions. Ad triggers depend on an incoming `ad_id`. Availability varies by login type and permissions.
 
@@ -148,7 +160,7 @@ Comment from another account and select **Message history → Refresh**. Expand 
 - `src/storage.ts` initializes [schema.sql](schema.sql). D1 stores the three Meta fields as an AES-GCM ciphertext with a random IV and an HKDF key derived from the admin secret and a random installation salt. After changing the password, use the previous password in System health to re-encrypt settings. Rotate MCP access separately. The verify token, rules, usernames, IDs, delivery history and opt-outs are stored in D1. Restrict database access and decide how long to retain this data.
 - `src/meta.ts` verifies HMAC-SHA256 over the raw webhook body. It processes signed events with `waitUntil` and uses the [Instagram API](https://developers.facebook.com/docs/instagram-platform/) with Graph API v22.0. After trimming surrounding whitespace, DropDM routes `IGA` tokens to `graph.instagram.com` and checks `/me?fields=id,username,account_type`. All other tokens, including `EAA`, use `graph.facebook.com` and `/{account}?fields=id,username`. Both routes use `/{account}/messages` for private replies and follow-ups. Turkish-aware substring matching gives media-specific rules priority, then the oldest matching active rule wins.
 - D1 reserves each step before sending. Each comment can trigger it once. Quick Replies are bound to the sender. Pausing or deleting a rule blocks pending follow-ups. A standalone `STOP` or `DURDUR` DM permanently suppresses future automation for that sender. Deleting a rule preserves delivery history.
-- This MVP has no durable delivery queue. Only explicit 429 rejections with a wait up to two seconds retry once for opening and final DMs. Ambiguous sends do not retry. Large batches can hit Worker limits. Review Meta's [messaging rules](https://developers.facebook.com/docs/messenger-platform/send-messages/) and check the two-step format with your live account. If Meta rejects it, use the single-message option.
+- Only explicit 429 rejections with a wait up to two seconds retry once for opening and final DMs. Ambiguous sends do not retry. Large batches can hit Worker limits. Review Meta's [messaging rules](https://developers.facebook.com/docs/messenger-platform/send-messages/) and check the two-step format with your live account. If Meta rejects it, use the single-message option.
 
 ## Connect AI
 

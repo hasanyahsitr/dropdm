@@ -33,6 +33,11 @@ const blank = () => ({
   },
 })
 function panel() {
+  // Keep expiring CDN URLs in this tab only. Scrolling past a row doesn't need a Graph call.
+  const pendingPhotos = new Set()
+  const photoTimes = new Map()
+  let fetchingPhotos = 0
+  let photoCooldown = 0
   return {
     lang: root.lang,
     theme: root.dataset.theme,
@@ -40,6 +45,8 @@ function panel() {
     mobile: compactScreen.matches,
     drawer: false,
     templatesOpen: false,
+    serviceView: 'all',
+    pictures: {},
     bootError: false,
     retryView: null,
     reveal: false,
@@ -54,7 +61,7 @@ function panel() {
         ['inbox', 'chat', this.t('Gelen kutusu', 'Inbox')],
         ['logs', 'history', this.t('Mesaj geçmişi', 'Message history')],
         ['setup', 'instagram', this.t('Instagram kurulumu', 'Instagram setup')],
-        ['services', 'sliders', this.t('Ayarlar · Entegrasyonlar', 'Settings · Integrations')],
+        ['services', 'sliders', this.t('Entegrasyonlar', 'Integrations')],
         ['system', 'lock', this.t('Sistem ve bakım', 'System health')],
         ['mcp', 'plug', this.t('AI’a bağla (MCP)', 'Connect AI (MCP)')],
       ]
@@ -160,7 +167,24 @@ function panel() {
           )
       }
     },
-    ops: { usage: {}, jobs: {} },
+    ops: { usage: {}, jobs: {}, queue: {} },
+    get queueState() {
+      const q = this.ops.queue || {}
+      if (this.ops.locked || this.ops.protected) return this.t('Gönderim durdu','Sending paused')
+      if (q.until * 1000 > Date.now()) return this.t('Meta hız sınırı','Meta rate limit')
+      if (q.pressure) return this.t('Düşük hız','Reduced speed')
+      if (q.oldest * 1000 < Date.now() - 60000 && q.ready) return this.t('Gecikme var','Delayed')
+      return q.ready || q.working ? this.t('İşleniyor','Processing') : this.t('Kuyruk boş','Queue empty')
+    },
+    get queueAdvice() {
+      const q = this.ops.queue || {}
+      if (this.ops.locked || this.ops.protected) return this.diagnosis
+      if (q.until * 1000 > Date.now()) return this.t('Yeni işler bu zamana kadar bekler · ','New work waits until ')+this.stamp(q.until)
+      if (q.ready && q.oldest * 1000 < Date.now()-60000)
+        return this.t('En eski olay · ','Oldest event · ')+this.stamp(q.oldest)+this.t('. Dakikalık zamanlayıcıyı kontrol et.','. Check the minute cron trigger.')
+      if (q.pressure) return this.t('Tahmini günlük kullanım %80’e ulaştı. Aynı anda en fazla iki yeni olay işlenir.', 'Estimated daily usage reached 80%. Up to two new events run at a time.')
+      return this.t('İmzalı olaylar önce D1’e kaydedilir. Sonucu belirsiz DM tekrar gönderilmez.', 'Signed events are saved in D1 first. Uncertain DM attempts are never replayed.')
+    },
     release: null,
     backupKey: '',
     previous: '',
@@ -597,6 +621,8 @@ function panel() {
           'Invalid Instagram object or entry array',
         ],
         pending: ['İşlem sonucu bekleniyor', 'Awaiting result'],
+        interrupted: ['İşlem yarıda kaldı. Tekrar göndermeden önce Instagram’ı kontrol et.', 'Interrupted. Check Instagram before sending again.'],
+        stale: ['15 dakika içinde başlayamadı. Zamanlayıcıyı kontrol et.', 'Not started within 15 minutes. Check the cron trigger.'],
         empty: ['Olay yok', 'No events'],
         account_mismatch: [
           'entry.id bağlı hesapla eşleşmedi',
@@ -949,6 +975,57 @@ function panel() {
         return !q || normalize([p.username, p.tags, p.user_id, p.email, p.fields].join(' ')).includes(q)
       })
     },
+    portraitTarget() {
+      let observer, timer
+      return {
+        observePhoto(element, contact) {
+          if (!window.IntersectionObserver) return
+          observer = new IntersectionObserver(([entry]) => {
+            clearTimeout(timer)
+            if (entry.isIntersecting) timer = setTimeout(() => this.loadPhoto(contact, element), 260)
+          })
+          observer.observe(element)
+        },
+        destroy() {
+          clearTimeout(timer)
+          observer?.disconnect()
+        },
+      }
+    },
+    async loadPhoto(contact, element) {
+      const id = contact.user_id
+      if (!contact.last_in || contact.stopped || !this.signed || this.tab !== 'inbox' || Date.now() < photoCooldown ||
+          pendingPhotos.has(id) || Date.now() < (photoTimes.get(id) || 0)) return
+      const rect = element.getBoundingClientRect()
+      const bounds = element.closest('.people')?.getBoundingClientRect()
+      if (!rect.height || rect.bottom <= Math.max(0, bounds?.top || 0) ||
+          rect.top >= Math.min(innerHeight, bounds?.bottom || innerHeight)) return
+      if (fetchingPhotos >= 2) {
+        setTimeout(() => this.loadPhoto(contact, element), 350)
+        return
+      }
+      pendingPhotos.add(id)
+      fetchingPhotos++
+      const session = this.pictures
+      try {
+        const { url, backoff } = await this.api('contacts/' + id + '/photo')
+        if (session !== this.pictures || !this.signed) return
+        if (backoff) photoCooldown = Date.now() + 300000
+        this.pictures[id] = url
+        photoTimes.set(id, Date.now() + (url ? 1800000 : 300000))
+      } catch {
+        photoTimes.set(id, Date.now() + 60000)
+      } finally {
+        pendingPhotos.delete(id)
+        fetchingPhotos--
+      }
+    },
+    messageText(text) {
+      if (text === '[Story @]') return this.t('Hikâyesinde senden bahsetti', 'Mentioned you in a story')
+      if (text === '[Ref]') return this.t('DM bağlantısından geldi', 'Opened a DM link')
+      if (text === '[…]' || text === '[...]') return this.t('İçeriği Instagram’da görüntüle', 'View content on Instagram')
+      return text
+    },
     initials(p) {
       const parts = p.username.split(/[._]+/).filter(Boolean)
       if (!parts.length) return p.user_id.slice(-2)
@@ -962,7 +1039,7 @@ function panel() {
       if (p.stopped) return this.t('Mesajları durdurdu', 'Opted out')
       const prefix = p.paused ? this.t('Duraklatıldı · ', 'Paused · ')
         : p.last_direction === 'manual' ? this.t('Sen · ', 'You · ') : ''
-      return prefix + (p.last_message || p.tags || this.t('Henüz mesaj yok', 'No messages yet'))
+      return prefix + (this.messageText(p.last_message) || p.tags || this.t('Henüz mesaj yok', 'No messages yet'))
     },
     contactTime(time) {
       const date = new Date(time * 1000)
@@ -1294,6 +1371,9 @@ function panel() {
           this.snippets = []
           this.noticesOpen = false
           this.drafts = {}
+          this.pictures = {}
+          photoTimes.clear()
+          photoCooldown = 0
           this.person = null
           this.inbox = []
           this.messages = []
@@ -1587,7 +1667,26 @@ function panel() {
       Object.assign(draft, { name: keywords, keywords, opening })
       this.edit(draft)
     },
+    atPreview: false,
+    editorOffset: 0,
+    syncPreview() {
+      if (!this.mobile) return
+      const fields = this.$refs.fields
+      this.atPreview = fields.scrollTop + fields.clientHeight >= fields.scrollHeight - 2 ||
+        this.$refs.phonePreview.getBoundingClientRect().top <= fields.getBoundingClientRect().top + 2
+    },
+    jumpPreview() {
+      const { fields, phonePreview } = this.$refs
+      if (this.atPreview) fields.scrollTop = this.editorOffset
+      else {
+        this.editorOffset = fields.scrollTop
+        fields.scrollTop += phonePreview.getBoundingClientRect().top - fields.getBoundingClientRect().top
+      }
+      this.syncPreview()
+    },
     edit(rule) {
+      this.atPreview = false
+      this.editorOffset = 0
       this.dragging = ''
       this.form = rule
         ? { ...rule, options: { ...blank().options, ...rule.options }, active: !!rule.active }

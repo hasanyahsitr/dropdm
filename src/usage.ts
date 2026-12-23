@@ -4,6 +4,7 @@ import type { Env } from './storage'
 // first() omits D1 metadata, so read the same result via all().
 export function meter(env: Env, http: boolean) {
   let reads = 0,
+    queries = 0,
     writes = 0,
     size = 0
   const db = env.DB
@@ -17,17 +18,20 @@ export function meter(env: Env, http: boolean) {
     ({
       stmt,
       bind: (...args: unknown[]) => wrap(stmt.bind(...args)),
-      run: async () => count(await stmt.run()),
-      all: async () => count(await stmt.all()),
+      run: async () => { queries++; return count(await stmt.run()) },
+      all: async () => { queries++; return count(await stmt.all()) },
       async first(column?: string) {
+        queries++
         const row = count(await stmt.all()).results[0]
         return (column ? row?.[column] : row) ?? null
       },
     }) as unknown as D1PreparedStatement
   const DB = {
     prepare: (sql: string) => wrap(db.prepare(sql)),
-    batch: async (items: { stmt: D1PreparedStatement }[]) =>
-      (await db.batch(items.map((item) => item.stmt))).map(count),
+    batch: async (items: { stmt: D1PreparedStatement }[]) => {
+      queries++
+      return (await db.batch(items.map((item) => item.stmt))).map(count)
+    },
   } as unknown as D1Database
   async function flush() {
     try {
@@ -44,5 +48,5 @@ export function meter(env: Env, http: boolean) {
       console.warn('Usage sample unavailable')
     }
   }
-  return { measured: { ...env, DB }, flush }
+  return { measured: { ...env, DB, queries: () => queries }, flush }
 }

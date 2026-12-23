@@ -1,3 +1,4 @@
+import { enqueue, consume } from './queue'
 import { type Account, get, hmac, equal, readAccount, digest, random } from './storage'
 import { record, finish, type Detail, type Receipt } from './webhook-log'
 import { matches, normalize, list, type Rule } from './automations'
@@ -212,58 +213,60 @@ async function reply(ctx: Session, e: Event, trace: Detail) {
   return startFlow(ctx, rule, user, name || '', source, false, trace, text, instant + 86400)
 }
 
-async function processEntries(ctx: Session, entries: Entry[], id: number | null) {
-  const { db, auth } = ctx
+type Task = { kind: 'messaging'; value: Event } | { kind: 'comments'; value: Value; live: boolean }
+
+function splitEntries(entries: Entry[], account: string) {
   const details: Detail[] = []
-  async function run(event: Detail['event'], action: (trace: Detail) => Promise<string>) {
-    const trace: Detail = { event, result: 'process_error' }
-    details.push(trace)
-    try {
-      trace.result = await action(trace)
-    } catch {
-      // Do not expose D1 errors, request contents or secrets to the panel.
-      console.error('Webhook event processing failed', id, event)
-    }
+  const items: { event: Task; recipient: string; stop: boolean }[] = []
+  const fields = ['messages', 'messaging_postbacks', 'messaging_referral', 'messaging_referrals']
+  const message = (value: Event) => {
+    if (!value) return
+    const sender = value.sender?.id
+    const stop = valid(sender) && sender !== account && !value.message?.is_echo && stopped(value)
+    items.push({ event: { kind: 'messaging', value }, recipient: valid(sender) ? sender : '', stop })
   }
-  try {
-    const own: Entry[] = []
-    for (const entry of entries) {
-      if (entry?.id !== auth.account) details.push({ event: 'entry', result: 'account_mismatch' })
-      else own.push(entry)
+  for (const entry of entries) {
+    if (entry?.id !== account) {
+      details.push({ event: 'entry', result: 'account_mismatch' })
+      continue
     }
-    // Apply every opt-out before any possible delivery in the same batch.
-    const messages = ['messages', 'messaging_postbacks', 'messaging_referral', 'messaging_referrals']
-    const events = own
-      .flatMap((e) => [
-        ...(Array.isArray(e.messaging) ? e.messaging : []),
-        ...(messages.includes(e.field || '') && e.value ? [e.value] : []),
-        ...(Array.isArray(e.changes)
-          ? e.changes.filter((c) => messages.includes(c?.field || '') && c?.value).map((c) => c.value!)
-          : []),
-      ])
-      .filter(Boolean)
-    for (const event of [...events.filter(stopped), ...events.filter((e) => !stopped(e))]) {
-      await run('messaging', (trace) => reply(ctx, event, trace))
-    }
-    for (const entry of own) {
-      const changes =
-        Array.isArray(entry.changes) && entry.changes.length ? entry.changes : entry.field ? [entry] : []
-      if (!changes.length && !entry.messaging?.length) details.push({ event: 'entry', result: 'empty' })
-      for (const change of changes) {
-        if (messages.includes(change?.field || '')) continue
-        if (change?.field !== 'comments' && change?.field !== 'live_comments')
-          details.push({ event: 'other', result: 'unsupported' })
-        else if (!change.value) details.push({ event: 'comments', result: 'no_value' })
-        else
-          await run('comments', (trace) =>
-            comment(ctx, change.value!, change.field === 'live_comments', trace),
-          )
+    if (Array.isArray(entry.messaging)) entry.messaging.forEach(message)
+    if (fields.includes(entry.field || '') && entry.value) message(entry.value)
+    const changes = Array.isArray(entry.changes) && entry.changes.length
+      ? entry.changes : entry.field ? [entry] : []
+    if (!changes.length && !entry.messaging?.length) details.push({ event: 'entry', result: 'empty' })
+    for (const change of changes) {
+      if (fields.includes(change?.field || '')) {
+        if (change !== entry && change.value) message(change.value)
+      } else if (change?.field !== 'comments' && change?.field !== 'live_comments') {
+        details.push({ event: 'other', result: 'unsupported' })
+      } else if (!change.value) details.push({ event: 'comments', result: 'no_value' })
+      else {
+        const user = change.value.from?.id
+        items.push({
+          event: { kind: 'comments', value: change.value, live: change.field === 'live_comments' },
+          recipient: valid(user) ? user : '', stop: false,
+        })
       }
     }
-  } catch {
-    details.push({ event: 'entry', result: 'process_error' })
   }
-  await finish(db, id, details)
+  const rank = (i: typeof items[number]) => i.stop ? 0 : i.event.kind === 'messaging' ? 1 : 2
+  return { items: items.sort((a, b) => rank(a) - rank(b)), details }
+}
+
+export function runQueued(auth: Account, id: number, services: ReturnType<typeof dispatcher>, stop = false) {
+  return consume<Task>(auth, id, stop, async (task, origin) => {
+    const ctx = { auth, db: auth.env.DB, services, origin }
+    const trace: Detail = { event: task.kind, result: 'process_error' }
+    try {
+      trace.result = task.kind === 'messaging'
+        ? await reply(ctx, task.value, trace)
+        : await comment(ctx, task.value, task.live, trace)
+    } catch {
+      console.warn('Webhook processing interrupted', id)
+    }
+    return trace
+  })
 }
 
 // V8 exposes the exact source for numeric IDs, including values larger than 2^53.
@@ -305,13 +308,19 @@ export async function webhook(c: Context<App>) {
     if (!envelopes.length || envelopes.some((e) => e?.object !== 'instagram' || !Array.isArray(e.entry)))
       return reject(400, 'envelope')
     const id = await record(db, receipt, 200, 'pending')
-    c.executionCtx.waitUntil(
-      processEntries(
-        { db, auth, services: dispatcher(c.env, c.executionCtx), origin: new URL(c.req.url).origin },
-        envelopes.flatMap((e) => e.entry),
-        id,
-      ),
-    )
+    if (!id) return c.body(null, 503)
+    const { items, details } = splitEntries(envelopes.flatMap(e => e.entry), auth.account)
+    if (!items.length) await finish(db, id, details)
+    else {
+      const ids = await enqueue(auth, id, new URL(c.req.url).origin, items)
+      const services = dispatcher(c.env, c.executionCtx)
+      c.executionCtx.waitUntil((async () => {
+        for (const [index, job] of ids.entries()) {
+          if ((c.env.queries?.() || 0) > 17) break
+          await runQueued(auth, job, services, items[index].stop)
+        }
+      })())
+    }
     return c.text('EVENT_RECEIVED')
   } catch {
     return reject(500, 'process_error')

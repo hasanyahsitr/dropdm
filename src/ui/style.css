@@ -2153,8 +2153,8 @@ summary {
 .person {
   width: 100%;
   text-align: left;
-  padding: 14px 11px;
-  gap: 12px;
+  padding: 12px 10px;
+  gap: 11px;
   border-color: transparent;
   margin-bottom: 3px;
   border-radius: 13px;
@@ -2241,7 +2241,7 @@ summary {
 .thread {
   flex: 1;
   padding: 0 clamp(15px, 2vw, 32px) 16px;
-  background: linear-gradient(165deg, var(--base), color-mix(in srgb, var(--tint) 46%, var(--base)));
+  background: var(--card);
 }
 .turn {
   display: flex;
@@ -2267,23 +2267,20 @@ summary {
   background: var(--line);
 }
 .bubble {
-  max-width: min(86%, 52ch);
+  max-width: min(82%, 48ch);
+  min-width: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  border-radius: 16px 16px 16px 4px;
-  padding: 12px 16px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+  border-radius: 20px 20px 20px 6px;
+  padding: 10px 15px;
+  background: var(--hover);
   font-size: 14px;
   line-height: 1.55;
 }
 .outgoing .bubble {
-  border-radius: 16px 16px 4px;
-  border-color: transparent;
-  background: linear-gradient(120deg, #315bfb, #384ce5);
+  border-radius: 20px 20px 6px;
+  background: linear-gradient(115deg, #6740dc, #3057e7 86%);
   color: #fff;
-  box-shadow: 0 4px 10px #2249e51a;
 }
 .sent-at { padding: 2px 2px 0 }
 .sent-at time { flex: none }
@@ -2303,9 +2300,9 @@ summary {
 .reply-state.opted-out { color: var(--red) }
 .compose {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 20px;
   background: var(--input);
-  padding: 11px 12px;
+  padding: 12px 14px 9px;
 }
 .compose:focus-within {
   border-color: var(--accent);
@@ -2321,6 +2318,7 @@ summary {
   background: transparent;
 }
 .compose .primary {
+  border-radius: 99px;
   min-height: 36px;
   padding: 7px 14px;
   font-size: 13px;
@@ -2341,8 +2339,8 @@ summary {
 }
 .profile-card .portrait {
   position: relative;
-  width: 74px;
-  height: 74px;
+  width: 80px;
+  height: 80px;
   font-size: 24px;
   margin-bottom: 16px;
   box-shadow: 0 0 0 4px var(--card), 0 0 0 6px var(--tint);
@@ -2396,7 +2394,7 @@ summary {
   .reply-box { padding: 12px }
   .compose textarea { font-size: 16px; min-height: 50px }
 }
-@container inbox (max-width: 360px) {
+@container inbox (max-width: 328px) {
   .chat-heading .portrait { display: none }
 }
 @media (max-width: 900px) {
@@ -3111,3 +3109,212 @@ dialog .feedback { margin: 0 16px; padding: 8px 12px }
 .preflight summary { color: var(--accent); font-weight: 600; cursor: pointer; }
 .preflight details p { margin: 10px 0; }
 .preflight select { max-width: 100%; }
+
+/* Conversations */
+.mailbox .portrait { position: relative }
+.contact-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.person .portrait { width: 47px; height: 47px }
+.person-preview b { font-weight: 550 }
+.person.unread b { font-weight: 700 }
+.person.unread .snippet { color: var(--ink); font-weight: 550 }
+.person.unread small { color: var(--accent) }
+.bubble-line { display: flex; width: 100%; align-items: end; gap: 9px }
+.bubble-line .portrait { width: 28px; height: 28px; font-size: 10px }
+.outgoing .bubble-line { justify-content: flex-end }
+.incoming .sent-at { padding-left: 39px }
+.profile-card .insta { z-index: 1 }
+.profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 7px 14px;
+  border-radius: 24px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--tint);
+}
+.profile-link .ic { width: 15px; height: 15px }
+.profile-link:hover { text-decoration: underline }
+@container inbox (max-width: 689px) {
+  .thread { padding-inline: 12px }
+  .reply-box { padding: 10px }
+  .bubble-line .bubble { max-width: min(87%, calc(100% - 37px)); padding: 9px 13px }
+  .incoming .sent-at { overflow-wrap: anywhere }
+}
+
+/* Connection and maintenance tools */
+.sidebar button:is([data-page=setup],[data-page=services],[data-page=system],[data-page=mcp]) {
+  padding-block: 8px;
+}
+.sidebar button:is([data-page=setup],[data-page=services],[data-page=system],[data-page=mcp]) .ic {
+  width: 30px;
+  height: 30px;
+  margin-inline: -5px;
+  padding: 6px;
+  border-radius: 9px;
+  color: var(--accent);
+  background: var(--tint);
+}
+.sidebar button[data-page=setup] .ic { background: var(--rose); color: var(--red) }
+.sidebar button[data-page=system] .ic { background: var(--mint); color: var(--green) }
+.sidebar button[data-page=mcp] .ic { background: var(--lilac); color: var(--purple) }
+.sidebar button.selected[data-page] .ic { color: var(--accent); background: transparent }
+.step-intro { padding: 9px 13px 18px }
+.step-intro progress {
+  display: block;
+  height: 7px;
+  margin-top: 11px;
+  width: 100%;
+  border: none;
+  background: var(--track);
+  border-radius: 5px;
+  overflow: hidden;
+  accent-color: var(--fill);
+}
+.step-intro progress::-webkit-progress-bar { background: var(--track) }
+.step-intro progress::-webkit-progress-value { background: var(--fill); border-radius: 5px; transition: width .25s var(--ease) }
+.stage > .row:first-child {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+  margin-bottom: 22px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.step-label { padding: 5px 12px; background: var(--tint); color: var(--accent); border-radius: 24px; font-weight: 650 }
+.pick-services, .log-overview {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 7px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 16px;
+}
+.pick-services button, .log-overview button {
+  border: 0;
+  min-width: 0;
+  padding: 10px 6px;
+  gap: 8px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--text);
+}
+.pick-services button[aria-pressed=true], .log-overview button[aria-pressed=true], .mcp .clients button[aria-pressed=true] {
+  color: var(--accent);
+  background: var(--tint);
+  font-weight: 650;
+}
+.one-service form { grid-column: 1 / -1 }
+.one-service form > :is(label, .row, .inline, p) { width: min(100%, 850px) }
+.connectors .service-toggle { display: inline-flex; align-items:center; gap: 7px; font-size: 13px; cursor: pointer; color: var(--muted) }
+.service-toggle input[type=checkbox] {
+  appearance: none;
+  width: 36px;
+  height: 21px;
+  border-radius: 25px;
+  border: none;
+  margin: 0;
+  padding: 3px;
+  background: var(--muted);
+  cursor: pointer;
+  transition: background .18s;
+}
+.service-toggle input[type=checkbox]::before {
+  content: '';
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--card);
+  transition: transform .18s var(--ease);
+}
+.service-toggle input[type=checkbox]:checked { background: var(--green) }
+.service-toggle input[type=checkbox]:checked::before { transform: translateX(15px) }
+.service-toggle input:checked + span { color: var(--green) }
+@media (forced-colors: active) {
+  .service-toggle input[type=checkbox] { appearance: auto }
+  .service-toggle input[type=checkbox]::before { display:none }
+}
+.maintenance .panel:nth-of-type(2) .badge { color: var(--green); background: var(--mint) }
+.maintenance .panel:nth-of-type(4) .badge { color: var(--purple); background: var(--lilac) }
+.maintenance .panel:nth-of-type(5) .badge { color: var(--orange); background: var(--sand) }
+.usage-meter { display: grid; gap: 7px; font-size: 14px }
+.usage-meter progress { height: 7px }
+.hint.warning { color: var(--orange); background: var(--sand) }
+.access-card .badge { background: var(--lilac); color: var(--purple) }
+.mcp .clients { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(126px,100%),1fr)); gap: 8px }
+.mcp .clients button { padding: 10px 6px; border: 1px solid var(--line); color: var(--text) }
+.mcp .clients button[aria-pressed=true] { border-color: var(--accent) }
+.log-overview b { background: var(--hover); padding: 2px 8px; border-radius: 9px; font-size: 13px }
+.log-overview [data-state=sent] b { background: var(--mint); color: var(--green) }
+.log-overview [data-state=error] b { background: var(--rose); color: var(--red) }
+.log-overview [data-state=pending] b { background: var(--sand); color: var(--orange) }
+.preview-jump { display: none }
+@media(max-width: 740px) {
+  [aria-labelledby=edit-title] .dialog-top { gap: 6px; padding: 12px }
+  #edit-title { font-size: 16px }
+  .preview-jump {
+    display: inline-flex;
+    margin-left: auto;
+    flex: none;
+    font-size: 13px;
+    color: var(--accent);
+    background: var(--tint);
+    border: 0;
+    padding: 9px 11px;
+  }
+  .step-intro { display: none }
+  .pick-services, .log-overview { grid-template-columns: 1fr 1fr; gap: 4px }
+  .pick-services button, .log-overview button { font-size: 13px; gap: 6px }
+  .service-title { font-size: 17px }
+  .service-title .badge { width: 33px; height: 33px }
+  [aria-labelledby=edit-title] .dialog-bottom button { padding: 9px; font-size: 13px }
+}
+
+.queue-panel { grid-column: 1 / -1 }
+.queue-summary {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(410px,1.4fr);
+  align-items: center;
+  gap: 24px;
+}
+.queue-summary p, .queue-issues p { margin: 4px 0 0; font-size: 14px }
+.queue-summary dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 8px;
+  margin: 0;
+}
+.queue-summary dl > div {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--hover);
+  color: var(--text);
+}
+.queue-summary dt { font-size: 13px; font-weight: 550 }
+.queue-summary dd { font-weight: 700; margin: 2px 0 0; font-size: 23px; color: var(--ink) }
+.queue-summary dl > div:first-child { background: var(--tint); color: var(--accent) }
+.queue-summary dl > .attention { background: var(--sand); color: var(--orange) }
+.queue-summary :is(.attention,div:first-child) dd { color: inherit }
+.queue-issues { border-top: 1px solid var(--line); padding-top: 14px; font-size: 14px }
+.queue-issues summary { cursor: pointer; font-weight: 600; color: var(--accent) }
+.queue-issues > div { padding: 10px 0; border-bottom: 1px solid var(--line) }
+.queue-issues button { margin-top: 12px }
+@media (max-width: 1090px) {
+  .queue-summary { grid-template-columns: 1fr; gap: 14px }
+}
+@media (max-width: 550px) {
+  .queue-summary dl { grid-template-columns: repeat(2, minmax(0,1fr)) }
+  .queue-summary dl > div { padding: 8px 11px }
+  .queue-summary dd { font-size: 20px }
+}

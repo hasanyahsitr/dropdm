@@ -3,8 +3,9 @@ import { Invalid, prepareRule } from './automations'
 import { probe } from './graph'
 import { valid, now } from './contacts'
 import { usage } from './access'
+import { queueInfo } from './queue'
 
-export const version = '0.6.2'
+export const version = '0.7.0'
 export const periods = [0, 30, 90, 180, 365]
 
 export async function health(env: Env, callback: string) {
@@ -39,6 +40,7 @@ export async function health(env: Env, callback: string) {
     last,
     good,
     jobs,
+    queue: await queueInfo(env),
     retention: Number(days || 0),
     alert: alerts,
     locked: !!stored && !account,
@@ -118,6 +120,7 @@ export async function forget(db: D1Database, user: string, days = 0) {
   const sql = [
     'INSERT OR IGNORE INTO opt_outs(user_id) SELECT user_id FROM contacts WHERE user_id=?1 AND paused=1',
     'DELETE FROM reviewed_errors WHERE log_id IN (' + ids + ')',
+    'DELETE FROM delivery_queue WHERE recipient=?1 AND state=\'ready\'',
     'DELETE FROM extra_sends WHERE user_id=?1',
     'DELETE FROM contact_info WHERE user_id=?1',
     'DELETE FROM journeys WHERE opening IN (' + ids + ')',

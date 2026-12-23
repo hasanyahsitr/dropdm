@@ -8,6 +8,17 @@
 
 Her kurulum bir profesyonel Instagram hesabını yönetir. [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) ve [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) kotaları içinde, ücretsiz workers.dev adresiyle **barındırma maliyeti 0 TL** olabilir. Kota dolunca gönderimler kesilebilir. VPS, PostgreSQL, Redis veya yapay zekâ aboneliği gerekmez. İsteğe bağlı yapay zekâ hizmetleri ücretli olabilir.
 
+## [v0.7.0 · Mesaj kuyruğu ve gelen kutusu](https://github.com/hasanyahsitr/dropdm/releases/tag/v0.7.0)
+
+**Sistem ve bakım** ekranında sıradaki olayları, işlenen ve planlanan mesajları, inceleme bekleyen hataları görebilirsin. [Kuyruğu incele](https://dropdm.aeonavis.io/#queue) · [Güvenli güncelleme](docs/UPGRADE.md)
+
+![Mesaj kuyruğu ve hata teşhisi](site/public/assets/tr-queue-v7.png)
+
+- İmzalı olaylar Meta’ya onay verilmeden önce D1’e kaydedilir. Kuyrukta mesaj içeriği şifrelenir. İş tamamlanınca kuyruk kaydı silinir.
+- Aynı anda en fazla altı normal iş yürütülür. Tahmini günlük ücretsiz kotanın %80’ine ulaşınca bu sayı ikiye iner. STOP önceliklidir. Dakikalık zamanlayıcı kalan sorgu hakkına göre sıradaki işlere devam eder.
+- 15 dakika bekleyen veya beş dakika içinde tamamlanmayan işler incelemeye ayrılır. Kuyruktaki içerik ve alıcı kimliği silinir. Hata bilgisi olayın gelişinden itibaren 24 saate kadar tutulur. Elle yanıt vermeden önce Instagram’ı kontrol et.
+- Gelen kutusunda Meta izin verdiğinde profil fotoğrafı, diğer durumlarda baş harfler görünür. Bağlantılar bölümünde kurulum, entegrasyonlar, bakım ve MCP arasında geçiş yapabilirsin.
+
 ## [v0.6.2 · Yayın öncesi kontrol](https://github.com/hasanyahsitr/dropdm/releases/tag/v0.6.2)
 
 1. **Kurulum → 1** bölümünde profesyonel hesap, geliştirici erişimi, roller ve izinleri kontrol et. SMS gelmezse Meta’nın sunduğu kayıtlı doğrulama yöntemlerini kullan.
@@ -68,7 +79,7 @@ Panelde etkin bir otomasyon oluştur. Tetikleyiciye `katalog`, açılış metnin
 
 1. Kurulumdan sonra **Otomasyonlar → TESTDM** seç. Hedef gönderiyi kontrol edip kaydet. İzinli başka bir hesaptan yeni bir TESTDM yorumu gönder. İlk örnek için MCP, webhook entegrasyonu veya ücretli yapay zekâ hesabı gerekmez.
 2. Satış için **Fiyat sorusu**, hizmet için **Randevu** şablonunu düzenle. Yorumdan özel mesaja yönlendir, onayla e-posta topla, gelen kutusundan devral veya tıklamaları ölç.
-3. İstersen **Ayarlar · Entegrasyonlar** bölümünü aç. Tüm dış servisler başlangıçta kapalıdır. Her kartı ayrı kaydet. Test düğmeleri son kaydedilen ayarları kullanır. Gizli alanlar geri gönderilmez. Boş bırakmak eski değeri korur.
+3. İstersen **Entegrasyonlar** bölümünü aç. Tüm dış servisler başlangıçta kapalıdır. Her kartı ayrı kaydet. Test düğmeleri son kaydedilen ayarları kullanır. Gizli alanlar geri gönderilmez. Boş bırakmak eski değeri korur.
 
 ## Yönetim paneli
 
@@ -78,6 +89,7 @@ Otomasyonları ad, tetikleyici kelime veya gönderi kimliğiyle ara. Düzenleyic
 
 ### Gelen kutusu
 
+- Görünen konuşmalarda, daha önce DM göndermiş ve STOP dememiş kişilerin profil fotoğrafı Meta’dan istenir. Fotoğraf yoksa baş harfler görünür. Bu ek istekler kota kullanır. Fotoğraf adresleri D1’e yazılmaz. Görseli tarayıcın doğrudan Meta’dan alır.
 - **Yanıtlanabilir** filtresi açık 24 saatlik konuşmaları gösterir. Kalan süre son gelen DM’den hesaplanır. STOP ve DURDUR gönderimi engeller.
 - **Kişiyi düzenle** bölümünden etiketleri, özel alanları veya otomasyon durumunu değiştirip kaydet. Kişi ve geçmiş silme işlemi ayrıca onay ister.
 - Arama ve filtreler açık sayfadaki 100 kişiyi ve varsa sabitlenen konuşmayı kapsar. Kişi başına son 50 mesaj D1’de tutulur. Panel görünürken her 30 saniyede değişiklikleri kontrol eder. Zilden en son 20 okunmamış konuşmaya git. Kişiye tıklamak mesajları okundu olarak işaretler.
@@ -117,7 +129,7 @@ Worker, seçtiğin videoyu sesiyle birlikte [OpenAI’ın video analiz hizmetine
 - **Otomasyonlar** altında gönderi veya Reels yorumu, canlı yayın yorumu, DM kelimesi, varsayılan DM yanıtı, hikâye yanıtı, hikâyede bahsetme, sohbet başlangıcı, DM bağlantısı veya reklam seç. Varsayılan olarak her kural kişi başına tek açılış mesajı gönderir. Anahtar kelimeye göre çalışan DM kuralı varsayılan yanıttan önce gelir.
 - **Gönderi seç** son 10 içeriği gösterir. Görsel yoksa Media ID gir. Sıradaki seçeneği, kayıttan sonra yayımlanan ilk gönderiyi son 10 içerikten belirler. Kontrol yorum geldiğinde ve beş dakikada bir yapılır. Tüm yorumları eşleştirebilir, hariç tutulan kelimeleri virgülle ayırabilirsin.
 - **Açılış mesajı** bölümündeki alternatif metin A/B testi başlatır. Her yeni alıcı için iki sürümden biri eşit olasılıkla seçilir. Herkese açık yanıt için 1–5 ayrı satır yaz. Meta açılış DM’sini kabul ederse tek satır rastgele seçilip bir kez gönderilir.
-- **Yanıt ve koşullar** altında bir veya iki düğmeyle farklı mesajlara yönlendir. Takip daveti yazarsan ilk dokunuşta takip sorgulanır. Takip etmeyen kişiye tek davet ve tek ek deneme verilir. Meta bilgi vermezse varsayılan olarak devam edilir. Katı kontrol için fail_open seçimini kapat. E-posta toplama amacını belirtirsen adres veya GEÇ istenir. Gecikme ve tıklamama hatırlatması yalnızca etkileşimden sonra ve 24 saat içinde çalışır. Worker dakikada en fazla üç bekleyen işi işler. Temizlik çalıştığı dakika bekleyen işler sonraki dakikaya kalır. Yoğunlukta gecikme olabilir.
+- **Yanıt ve koşullar** altında bir veya iki düğmeyle farklı mesajlara yönlendir. Takip daveti yazarsan ilk dokunuşta takip sorgulanır. Takip etmeyen kişiye tek davet ve tek ek deneme verilir. Meta bilgi vermezse varsayılan olarak devam edilir. Katı kontrol için fail_open seçimini kapat. E-posta toplama amacını belirtirsen adres veya GEÇ istenir. Gecikme ve tıklamama hatırlatması yalnızca etkileşimden sonra ve 24 saat içinde çalışır. Worker, sorgu bütçesine göre dakikada en fazla altı planlı iş yürütür. Temizlik çalıştığı dakika bekleyen işler sonraki dakikaya kalır. Yoğunlukta gecikme olabilir.
 - **Ölçüm** son mesajdaki ilk HTTPS bağlantısını rastgele bir yönlendirme adresine dönüştürür. CTR, tıklanan tekil bağlantıların izlenen bağlantılara oranıdır. Bilinen önizleme botları ayıklanır. Tekil ziyaret gerçek kişi garantisi vermez. Otomasyon kartında açılış DM’leri, düğmeye dokunanlar, tıklamalar ve herkese açık yanıtlar ayrı gösterilir. Genel sayaç açılış ve ikinci mesajları sayar.
 - **Meta araçları** bölümünü kullanmadan önce Meta uygulamanda ilgili [webhook alanlarını](https://developers.facebook.com/documentation/instagram-platform/webhooks/fields) aç. Canlı yayın için `live_comments`, başlangıç soruları için `messaging_postbacks`, DM bağlantıları için `messaging_referral` gerekir. Ek alanlara abone ol ve gerekiyorsa 1–4 etkin soruyu yayımla. Yayın mevcut soruların yerini alır. Reklam kuralı gelen olayda `ad_id` bulunmasını gerektirir. Özellik desteği Meta izinlerine ve giriş yöntemine bağlıdır.
 
@@ -150,7 +162,7 @@ Başka bir hesaptan yeni yorum yaz. **Mesaj geçmişi → Yenile** ile son 20 `P
 - `src/storage.ts`, [schema.sql](schema.sql) dosyasını uygular. Üç Meta bilgisi rastgele başlangıç değeriyle AES-GCM kullanılarak şifrelenir. HKDF, kurulum başına rastgele değer ve yönetici parolasından anahtar türetir. Parolayı değiştirirsen Sistem ve bakım altında eski parola ile ayarları kurtar. MCP anahtarını ayrıca yenile. Doğrulama kodu, kurallar, kullanıcı adları, kimlikler, gönderim geçmişi ve ret kayıtları D1’de tutulur. Veritabanı erişimini sınırla ve saklama süreni belirle.
 - `src/meta.ts`, ham isteğin HMAC-SHA256 imzasını doğrular. İmzalı olayları `waitUntil` ile işler. DropDM, [Instagram API](https://developers.facebook.com/docs/instagram-platform/) için Graph API v22.0 kullanır. Kayıt sırasında erişim anahtarının başındaki ve sonundaki boşlukları temizler. `IGA` ile başlayan anahtarlarla `graph.instagram.com` üzerinde `/me?fields=id,username,account_type` sorgulanır. `EAA` dahil diğer anahtarlarla `graph.facebook.com` üzerinde `/{account}?fields=id,username` sorgulanır. Her iki durumda da özel yanıtlar ve sonraki mesajlar `/{account}/messages` üzerinden gönderilir. Eşleşme yorum içinde Türkçe harflere duyarlı, büyük/küçük harf ayrımı yapmadan aranır. Önce belirli gönderiye ait kurallar değerlendirilir. Aynı öncelikte en eski etkin eşleşme kazanır.
 - Gönderimden önce D1’e kayıt açılır. Aynı olay iki kez işlenmez. Hızlı yanıt ilk alıcıya bağlıdır. Kuralı duraklatmak veya silmek ikinci mesajı engeller. Geçmiş silinmez. DM’de tek başına `STOP` veya `DURDUR` yazan kişiye artık otomatik DM gönderilmez.
-- Kalıcı kuyruk yoktur. Açılış ve son DM için yalnızca Meta açıkça 429 hatası verdiğinde, bekleme en fazla iki saniyeyse bir kez daha denenir. Belirsiz sonuçlarda tekrar yapılmaz. Toplu olaylar Worker sınırlarını aşabilir. [Meta mesajlaşma kurallarını](https://developers.facebook.com/docs/messenger-platform/send-messages/) kontrol et. İki adımlı akışı gerçek hesabında dene. Meta bu biçimi reddederse tek mesaj seçeneğini kullan.
+- Açılış ve son DM için yalnızca Meta açıkça 429 hatası verdiğinde, bekleme en fazla iki saniyeyse bir kez daha denenir. Belirsiz sonuçlarda tekrar yapılmaz. Toplu olaylar Worker sınırlarını aşabilir. [Meta mesajlaşma kurallarını](https://developers.facebook.com/docs/messenger-platform/send-messages/) kontrol et. İki adımlı akışı gerçek hesabında dene. Meta bu biçimi reddederse tek mesaj seçeneğini kullan.
 
 ## Yapay zekâ bağlantısı
 

@@ -66,7 +66,7 @@ export function landing(lang) {
   const word = t('rehber', 'guide')
   return `<div class="intro"><div class="wrap hero">
 <div class="pitch">
-<div class="eyebrow launch"><a href="#updates">v${version} ${i('arrow')}</a>${t('Yayın öncesi DM testi', 'Pre-launch DM test')}</div>
+<div class="eyebrow launch"><a href="#updates">v${version} ${i('arrow')}</a>${t('Mesaj kuyruğu ve hız kontrolü', 'Message queue and pacing')}</div>
 <h1>${t('Yorumdan DM’e,', 'Comment to DM,')}<br><em>${t('tam otomatik.', 'on autopilot.')}</em></h1>
 <p>${t(
   'Instagram’da “rehber” yazanlara bağlantıyı otomatik gönder. DropDM kendi Cloudflare hesabında ücretsiz kotalarla çalışır.',
@@ -138,7 +138,10 @@ ${capacity(t, ext)}
 <h2>${t('Panelde <em>neler yeni?</em>', 'What’s new <em>in the dashboard?</em>')}</h2>
 <div class="steps">
 ${[
-  [t('Paylaşmadan önce DM’i doğrula','Verify a DM before launch'),
+  [t('Yorumlar biriktiğinde ne olur?', 'What happens during a traffic spike?'),
+   t('DropDM imzalı olayları önce kendi D1 veritabanına kaydeder. Yoğunlukta eşzamanlı işleri sınırlar ve Meta hız sınırı bildirdiğinde yeni işleri bekletir. Sistem ve bakım ekranından sırayı ve son hataları incele. Kesintide sonucu belirsiz DM’ler tekrar gönderilmez. <a href="#queue">Kuyruğu gör →</a>',
+     'DropDM saves signed events to your D1 database first. It limits parallel work and holds new jobs when Meta asks it to slow down. Check waiting jobs and recent errors in System health. Uncertain DM attempts are never replayed. <a href="#queue">See the queue →</a>')],
+  [t('Yayın öncesi DM testi','Pre-launch DM test'),
    t('Kurulum → 4. adımda testi başlat. Etkin yorum kuralını seç ve başka bir hesaptan anahtar kelimeyle yorum yaz. Son 20 kayıtta yeni imzalı yorumu ve aynı kuralın gönderim sonucunu kontrol et. Meta’nın kabul ettiği mesajı diğer hesabın gelen kutusunda veya isteklerinde gördüğünde teslimatı işaretle.',
      'Start the test in setup step 4. Select an active rule, then comment with its keyword from another account. Check the latest 20 receipts for a new signed comment and the matching API result. Confirm delivery only after finding the DM in the other account’s inbox or requests.')],
   [t('Erişim kesilirse ne olur?', 'What if access is interrupted?'),
@@ -148,8 +151,8 @@ ${[
    t('Otomasyonlar → Yöntem seç bölümünde panelden API kullan veya mevcut asistanını MCP ile bağla. <a href="#reels">İki kullanım yolunu incele →</a>',
      'In Automations → Choose method, use the API in your dashboard or connect your own assistant via MCP. <a href="#reels">Explore both options →</a>')],
   [t('Gelen kutusu ve bildirimler','Inbox and notifications'),
-   t('Panel görünürken gelen kutusu 30 saniyede bir güncellenir. Zilden okunmamış konuşmaları aç. Kişi kartına dahili not ekle ve hazır yanıtları göndermeden önce düzenle.',
-     'Your visible dashboard refreshes every 30 seconds. Open unread chats from the bell, keep internal notes on contacts and edit saved replies before sending.')],
+   t('Meta izin verirse profil fotoğraflarını gör. Panel görünürken gelen kutusu 30 saniyede bir güncellenir. Zilden okunmamış konuşmaları aç. Kişi kartına dahili not ekle ve hazır yanıtları göndermeden önce düzenle.',
+     'See profile photos when available from Meta. Your visible dashboard refreshes every 30 seconds. Open unread chats from the bell, keep internal notes on contacts and edit saved replies before sending.')],
   [t('Görsel editör ve dönüşümler','Visual editor and conversions'),
    t('Altı sektör şablonundan birini seç, akışa adım sürükle veya dokun. İki yanıt yolunun yerini değiştir. Kopyalar duraklatılmış olarak açılır. Genel bakıştan otomasyon bazında yanıt ve tıklama oranlarını incele.',
      'Choose one of six industry templates. Drag or tap steps into a flow and swap two reply paths. Copies start paused. Compare replies and click rates by automation on the overview.')],
@@ -165,7 +168,7 @@ ${[
   [t('Yedek, güncelleme ve gizlilik','Backup, updates and privacy'),
    t('Kurallarını şifreli indir ve duraklatılmış kopyalar halinde geri yükle. Tam veritabanı için Cloudflare Time Travel kullan. Panelden sürümü denetle. Tek bir kişinin verilerini silebilir veya 30–365 gün arasında bir saklama süresi seçebilirsin. Otomatik silme başlangıçta kapalıdır.',
      'Download encrypted rules and restore paused copies. Use Cloudflare Time Travel for the full database. Check for updates in the panel. Erase a contact or choose a 30–365 day retention period. Automatic deletion starts off.')]
-].map(([title,copy],n)=>`<details name="release" ${n?'':'open'}><summary><span>0${n+1}</span>${title}<b>+</b></summary><p class="intro-text">${copy}</p></details>`).join('')}
+].map(([title,copy],n)=>`<details name="release" ${n?'':'open'}><summary><span>${String(n+1).padStart(2,'0')}</span>${title}<b>+</b></summary><p class="intro-text">${copy}</p></details>`).join('')}
 </div><div class="sources">${ext(repo+'/blob/main/docs/UPGRADE.md',t('Mevcut kurulumunu güncelle ↗','Update an existing installation ↗'))}</div>
 </section>
 ${guide(lang)}
@@ -216,6 +219,8 @@ function showcase(lang,t) {
   const screens = [
     ['inbox','comment',t('Gelen kutusu','Inbox'),
       t('Okunmamış mesajları gör, kişi kartına not ekle ve kaydettiğin yanıtı düzenleyip gönder. Açık panel 30 saniyede bir yenilenir.','Find unread messages, keep notes and personalize a saved reply. The visible dashboard refreshes every 30 seconds.')],
+    ['queue','send',t('Mesaj kuyruğu','Message queue'),
+      t('Sıradaki, işlenen ve planlanan işleri ayrı izle. Son 24 saatte inceleme gerektiren olayları ve çözüm önerilerini gör.', 'Track queued, active and scheduled work separately. Review issues from the past 24 hours and see what to check next.')],
     ['editor','branch',t('Görsel akış','Visual editor'),
       t('Altı sektör şablonundan birini seç. Adımları sürükleyerek veya dokunarak ekle. Mesajı yayımlamadan önce telefonda kontrol et.','Start with one of six industry templates. Drag or tap steps to add them. Preview the message on the phone before publishing.')],
     ['overview','chart',t('Dönüşümler','Conversions'),
@@ -227,13 +232,13 @@ function showcase(lang,t) {
     <div class="showcase">
       <div class="screen-list">
         <div role="group" aria-label="${t('Panel ekranları','Dashboard screens')}">
-          ${screens.map(([id,ic,title],n)=>`<button class="screen-choice" aria-pressed="${n===0}" data-screen="${id}" aria-controls="view-${id}">${i(ic)}${title}${i('arrow')}</button>`).join('')}
+          ${screens.map(([id,ic,title],n)=>`<button class="screen-choice" id="${id}" aria-pressed="${n===0}" data-screen="${id}" aria-controls="view-${id}">${i(ic)}${title}${i('arrow')}</button>`).join('')}
         </div>
         <div aria-live="polite">${screens.map(([id,,,copy],n)=>`<p data-description="${id}" ${n?'hidden':''}>${copy}</p>`).join('')}</div>
         <a href="#updates">${t('Tüm yenilikler','All updates')} ${i('arrow')}</a>
       </div>
       <figure>
-        ${screens.map(([id,,title],n)=>`<button id="view-${id}" class="panel-zoom" aria-label="${t('Büyüt','Enlarge')} · ${title}" ${n?'hidden':''}><img loading="lazy" src="/assets/${lang}-${id}-v5.png" alt="DropDM · ${title}">${i('zoom')}</button>`).join('')}
+        ${screens.map(([id,,title],n)=>`<button id="view-${id}" class="panel-zoom" aria-label="${t('Büyüt','Enlarge')} · ${title}" ${n?'hidden':''}><img loading="lazy" src="/assets/${lang}-${id}-${id==="queue"?"v7":"v5"}.png" alt="DropDM · ${title}">${i('zoom')}</button>`).join('')}
         <figcaption>${t('Örnek verilerle gerçek panel görüntüleri. Büyütmek için görsele dokun.', 'Real dashboard screens with sample data. Select an image to enlarge it.')}</figcaption>
       </figure>
     </div>

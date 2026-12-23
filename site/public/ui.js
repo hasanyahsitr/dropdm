@@ -30,7 +30,7 @@ document.addEventListener('click', (e) => {
 })
 function langLink() {
   const hash = location.hash
-  $('#lang').hash = /^#(reels|panel|editor|inbox|overview|updates|features|examples|capacity|mcp|integrations|n8n|make|zapier|telegram|sheets|byok-(gemini|openai|claude|grok)|agent|help|setup|compare|safety)$/.test(hash)
+  $('#lang').hash = /^#(reels|panel|editor|inbox|queue|overview|updates|features|examples|capacity|mcp|integrations|n8n|make|zapier|telegram|sheets|byok-(gemini|openai|claude|grok)|agent|help|setup|compare|safety)$/.test(hash)
     ? hash
     : ''
 }
@@ -77,7 +77,7 @@ if ($('#capacity')) {
     $('#taps-value').textContent = pct(taps)
     const first = comments * match / 100
     const second = first * taps / 100
-    const writes = Math.ceil(5 * (comments - first) + 24 * (first - second) + 51 * second)
+    const writes = Math.ceil(12 * (comments - first) + 31 * (first - second) + 65 * second)
     const daily = num(first + second)
     const flows = num(Math.round(first * 30))
     $('#dm-count').textContent = num(Math.round((first + second) * 30)) + ' DM'

@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import { getSignedCookie, setSignedCookie, deleteCookie } from 'hono/cookie'
 import { type App, init, get, set, random, digest, equal, saveAccount, readAccount } from './storage'
 import { activity, field, Invalid, list, logs, numeric, save, stats, toggle } from './automations'
-import { testConnection, graph, media, describe } from './graph'
+import { testConnection, graph, media, describe, portrait } from './graph'
 import { contacts, editContact, manual, thread, sheets, insights, valid } from './contacts'
 import { dispatcher } from './dispatcher'
 import { configure, masked, readConfig, testService } from './integrations'
@@ -12,7 +12,8 @@ import { reelDraft } from './reels'
 import { meter } from './usage'
 import { health, monitor, restore, recover, checkVersion, periods, cleanup, forget } from './system'
 import type { Env } from './storage'
-import { webhook, bindNext } from './meta'
+import { webhook, bindNext, runQueued } from './meta'
+import { maintain } from './queue'
 import { recentWebhooks } from './webhook-log'
 import { mcp } from './mcp'
 import oauth, { authorize } from './oauth'
@@ -295,6 +296,16 @@ app.get('/api/contacts', async (c) => {
   if (user && !valid(user)) throw new Invalid()
   return c.json(await contacts(c.env.DB, offset, user))
 })
+app.get('/api/contacts/:user/photo', async (c) => {
+  const user = c.req.param('user')
+  if (!valid(user)) throw new Invalid()
+  const eligible = await c.env.DB.prepare(
+    'SELECT 1 FROM contacts WHERE user_id=? AND last_in>0 AND NOT EXISTS (SELECT 1 FROM opt_outs WHERE user_id=?)',
+  ).bind(user, user).first()
+  const auth = eligible && await readAccount(c.env)
+  if (!auth) return c.json({ url: '' })
+  return c.json(await portrait(auth, user))
+})
 app.get('/api/contacts/:user', async (c) => c.json(await thread(c.env.DB, c.req.param('user'))))
 app.patch('/api/contacts/:user', async (c) => {
   const user = c.req.param('user')
@@ -445,18 +456,32 @@ export default {
 }
 async function tick(env: Env, minute: number) {
   await init(env.DB)
+  const queued = await maintain(env.DB)
+  if (queued.length) {
+    const auth = await readAccount(env)
+    if (auth) {
+      const jobs: Promise<unknown>[] = []
+      const services = dispatcher(env, { waitUntil: job => jobs.push(job) })
+      for (const id of queued) {
+        if ((env.queries?.() || 0) > 17) break
+        await runQueued(auth, id, services)
+      }
+      await Promise.allSettled(jobs)
+    }
+  }
+  if ((env.queries?.() || 0) > 32) return
   if (minute === 0) await monitor(env).catch(() => console.warn('Health check failed'))
   if (minute % 5 === 1 && Number(await get(env.DB, 'retention'))) {
     await cleanup(env.DB)
     return
   }
   const url = await get(env.DB, 'verified')
-  if (!url || await get(env.DB, 'access_pause')) return
+  if (!url || await get(env.DB, 'access_pause') || Number(await get(env.DB, 'queue_until')) * 1000 > Date.now()) return
   const origin = new URL(url).origin
   await runJobs(env, origin)
   const db = env.DB
   if (
-    minute % 5 === 0 &&
+    minute % 5 === 0 && (env.queries?.() || 0) < 38 &&
     (await db
       .prepare("SELECT 1 FROM automations WHERE active=1 AND json_extract(options,'$.next')>0 LIMIT 1")
       .first())

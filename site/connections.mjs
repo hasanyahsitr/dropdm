@@ -138,8 +138,8 @@ export function integrations(t, ext, shot) {
       [
         start,
         t(
-          'DropDM → Ayarlar · Entegrasyonlar → Giden webhook bölümünü aç. Tek hedef desteklenir. Kayıtlı bir adres varsa üzerine yazma. İlk testte Etkin kapalı kalsın.',
-          'Open DropDM → Settings · Integrations → Outgoing webhook. Only one destination is supported. Do not overwrite an existing URL. Leave Enabled off for the first test.',
+          'DropDM → Entegrasyonlar → Giden webhook bölümünü aç. Tek hedef desteklenir. Kayıtlı bir adres varsa üzerine yazma. İlk testte Etkin kapalı kalsın.',
+          'Open DropDM → Integrations → Outgoing webhook. Only one destination is supported. Do not overwrite an existing URL. Leave Enabled off for the first test.',
         ),
         connect +
           ' ' +
@@ -180,8 +180,8 @@ export function integrations(t, ext, shot) {
         'Send /start to the new bot. For a private chat use message.chat.id from the Telegram Bot API getUpdates response. For your own public channel, add the bot as an admin and use @channelname. Never send customer data to public channels.',
       ),
       t(
-        'DropDM → Ayarlar · Entegrasyonlar → Telegram bildirimleri bölümüne Bot Token ve Chat ID gir. Özel sohbette FİYAT gibi bir filtre veya yalnızca sistem uyarılarını seç.',
-        'In DropDM → Settings · Integrations → Telegram notifications, enter Bot Token and Chat ID. For a private chat choose a keyword like PRICE or only system alerts.',
+        'DropDM → Entegrasyonlar → Telegram bildirimleri bölümüne Bot Token ve Chat ID gir. Özel sohbette FİYAT gibi bir filtre veya yalnızca sistem uyarılarını seç.',
+        'In DropDM → Integrations → Telegram notifications, enter Bot Token and Chat ID. For a private chat choose a keyword like PRICE or only system alerts.',
       ),
       t(
         'Kaydet ve Test bildirimi gönder seç. Doğru sohbette DropDM · Test ✓ mesajını görürsen Etkin’i açıp tekrar kaydet.',
@@ -236,8 +236,8 @@ export function integrations(t, ext, shot) {
           `Check API access in ${consoleName}. Create an API key and find an available model ID. A chat subscription may not include API access.`,
         ),
         t(
-          `DropDM → Ayarlar · Entegrasyonlar → Yapay zekâ asistanı (BYOK) bölümünde ${name} seç. Bir defada tek sağlayıcı çalışır. Mevcut bağlantını değiştirmeden önce kontrol et.`,
-          `Choose ${name} in DropDM → Settings · Integrations → AI assistant (BYOK). Only one provider can be active. Review the existing connection before switching.`,
+          `DropDM → Entegrasyonlar → Yapay zekâ asistanı (BYOK) bölümünde ${name} seç. Bir defada tek sağlayıcı çalışır. Mevcut bağlantını değiştirmeden önce kontrol et.`,
+          `Choose ${name} in DropDM → Integrations → AI assistant (BYOK). Only one provider can be active. Review the existing connection before switching.`,
         ),
         t(
           'Model adını ve anahtarı kendin gir. Bilgi tabanına paylaşabileceğin kısa bir yanıt ekle. Örneğin “Hafta içi 09.00–18.00 arasında açığız.” Eşleşmeyen DM metni ve bilgi tabanı sağlayıcıya gider.',

@@ -51,6 +51,21 @@ CREATE TABLE IF NOT EXISTS webhook_logs (
   details TEXT NOT NULL DEFAULT '[]'
 );
 
+-- 0.7: independent of the rolling list of 20 redacted webhook receipts.
+CREATE TABLE IF NOT EXISTS delivery_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  receipt INTEGER NOT NULL,
+  recipient TEXT NOT NULL,
+  body TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'ready',
+  created INTEGER NOT NULL DEFAULT (unixepoch()),
+  started INTEGER,
+  issue TEXT
+);
+CREATE INDEX IF NOT EXISTS queue_state ON delivery_queue(state,id);
+CREATE INDEX IF NOT EXISTS queue_review_expiry ON delivery_queue(created) WHERE state='review';
+CREATE INDEX IF NOT EXISTS queue_contact ON delivery_queue(recipient,id);
+
 CREATE TABLE IF NOT EXISTS contacts (
   user_id TEXT PRIMARY KEY,
   username TEXT NOT NULL DEFAULT '',

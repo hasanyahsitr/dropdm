@@ -1,4 +1,4 @@
-import { type Account, type Env, get, readAccount, random } from './storage'
+import { type Account, type Env, readAccount, random } from './storage'
 import { type Rule, type Options } from './automations'
 import { blocked, now, remember, touch } from './contacts'
 import { describe, graph, transmit } from './graph'
@@ -36,13 +36,10 @@ const errorNote = async (db: D1Database, id: number, err: unknown) =>
     .bind(describe(err), id)
     .run()
 async function allowed(db: D1Database, l: Log) {
-  return (
-    !(await blocked(db, l.user_id)) &&
-    !!(await db
-      .prepare('SELECT 1 FROM automations WHERE id=? AND active=1')
-      .bind(l.automation_id)
-      .first())
-  )
+  return !!(await db.prepare(`SELECT 1 FROM automations WHERE id=?1 AND active=1
+      AND NOT EXISTS(SELECT 1 FROM opt_outs WHERE user_id=?2)
+      AND NOT EXISTS(SELECT 1 FROM contacts WHERE user_id=?2 AND paused=1)`)
+    .bind(l.automation_id, l.user_id).first())
 }
 async function tracked(ctx: Session, id: number, text: string, enabled: boolean) {
   const url = enabled ? text.match(/https:\/\/[^\s<>"']+/i)?.[0].replace(/[.,!?;)\]]+$/, '') : null
@@ -348,16 +345,19 @@ export async function continueFlow(
 export async function runJobs(env: Env, origin: string) {
   const db = env.DB
   const jobs = await db
-    .prepare(`SELECT opening,stage FROM journeys WHERE due<=unixepoch() ORDER BY due LIMIT 3`)
+    .prepare(`SELECT opening,stage FROM journeys WHERE due<=unixepoch() ORDER BY due,opening LIMIT 6`)
     .all<{ opening: number; stage: string }>()
   if (!jobs.results.length) return
   const auth = await readAccount(env)
   if (!auth) return
   for (const job of jobs.results) {
-    if (await get(db, 'access_pause')) return
+    // Reserve D1 budget for the complete send, retry check, result and usage flush.
+    if ((env.queries?.() || 0) > (job.stage === 'delay' ? 29 : 35)) return
     const claimed = await db
       .prepare(
-        "UPDATE journeys SET due=NULL,stage='processing' WHERE opening=? AND due<=unixepoch() AND stage=? RETURNING opening",
+        `UPDATE journeys SET due=NULL,stage='processing' WHERE opening=? AND due<=unixepoch() AND stage=?
+        AND NOT EXISTS(SELECT 1 FROM settings WHERE key='access_pause'
+          OR (key='queue_until' AND CAST(value AS INTEGER)>unixepoch())) RETURNING opening`,
       )
       .bind(job.opening, job.stage)
       .first()

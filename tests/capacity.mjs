@@ -34,6 +34,25 @@ async function flow(text) {
   assert.equal(calls.length - before, { skip: 0, price: 1, guide: 2 }[text])
   return usage
 }
+// Optional local burst, including concurrent redeliveries of the same signed comment.
+async function burst() {
+  const ids = Array.from({ length: 300 }, (_, i) => String(800000 + i))
+  const batch = ids.flatMap((id, i) => i % 10 === 0 ? [id, id] : [id])
+  const before = calls.length
+  let writes = 0
+  for (let i = 0; i < batch.length; i += 10) {
+    const usage = await Promise.all(batch.slice(i, i + 10).map(id => post('/webhook', {
+      object: 'instagram',
+      entry: [{ id: '123', changes: [{ field: 'comments', value: {
+        id, text: 'price', from: { id, username: 'demo' }, media: { id: '42' },
+      } }] }],
+    })))
+    for (const [, count] of usage) writes += count
+  }
+  const recipients = calls.slice(before).map(call => call.recipient.comment_id)
+  console.log('burst requests', batch.length, 'DM attempts', recipients.length, 'D1 writes', writes)
+  assert.deepEqual(recipients.sort(), ids)
+}
 try {
   await post('/api/login', { password })
   await post('/api/account', { token: facebookToken, account: '123', secret: password })
@@ -47,8 +66,9 @@ try {
     const writes = totals[1] / 10
     console.log(type, 'reads', totals[0] / 10, 'writes', writes)
     // D1 can add a fractional average when page allocation or index updates vary.
-    assert.equal(Math.round(writes), { skip: 5, price: 24, guide: 51 }[type], 'Review the free-tier estimates on the site')
+    assert.equal(Math.round(writes), { skip: 12, price: 31, guide: 65 }[type], 'Review the free-tier estimates on the site')
   }
+  if (process.argv.includes('--burst')) await burst()
 } finally {
   await mf.dispose()
 }

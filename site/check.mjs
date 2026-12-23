@@ -56,12 +56,12 @@ for (const [path, lang] of [
   if (!path.includes('privacy')) {
     assert.ok(html.includes('id="meta-access"') && html.includes('API access blocked'))
     assert.ok(html.includes(lang === 'tr' ? 'Yayın öncesi DM testi' : 'Pre-launch DM test'))
-    for (const screen of ['editor', 'inbox', 'overview']) {
+    for (const screen of ['editor', 'inbox', 'overview', 'queue']) {
       assert.ok(html.includes('data-screen="' + screen + '"'))
       assert.ok(html.includes('id="view-' + screen + '"'))
     }
     const images = [...html.matchAll(/src="(\/assets\/[^"]+\.png)"/g)]
-    assert.equal(images.length, 15)
+    assert.equal(images.length, 16)
     assert.ok(html.includes('id="reels"') && html.includes('href="#reels"'))
     assert.ok(html.includes('/assets/' + lang + '-reel-v6-'))
     assert.ok(html.includes('https://dropdm.example.com/mcp'))

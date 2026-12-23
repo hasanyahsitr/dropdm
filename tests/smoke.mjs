@@ -163,6 +163,7 @@ async function tool(name, args = {}) {
 }
 
 test('Fresh D1, panel, login and origin protection', async () => {
+  assert.equal((await request('/api/contacts/91001/photo')).status, 401)
   assert.equal((await request('/api/state')).status, 401)
   assert.equal((await request('/api/dashboard')).status, 401)
   assert.equal(await event(comment('0')), 503)
@@ -1036,7 +1037,7 @@ test('v0.4 health, read-only profile probe, quota alert, token alarm and release
     alerts: true,
   })
   const health = await api('system')
-  assert.equal(health.version, '0.6.2')
+  assert.equal(health.version, '0.7.0')
   assert.ok(health.usage.writes > 0)
   assert.equal(health.retention, 0)
   assert.equal((await api('system/version')).newer, true)
@@ -1481,4 +1482,130 @@ test('v0.6.2 pre-launch check only accepts a new signed comment for the chosen r
   assert.match(ui.advice('blocked'),/engelledi/)
   ui.lang = 'en'
   assert.match(ui.advice('blocked'),/blocked/)
+})
+
+test('Optional profile images respect STOP, consent, CDN allowlist and DM protection', async () => {
+  await db.prepare("INSERT INTO contacts(user_id,last_in) VALUES ('91001',1),('91002',1),('91003',1),('91004',0),('91005',1)").run()
+  await db.prepare("INSERT INTO opt_outs(user_id) VALUES ('91005')").run()
+  const photo = async id => (await api('contacts/'+id+'/photo')).url
+  const n = external.graphCalls
+  for (const id of ['91004','91005','91006']) assert.equal(await photo(id),'')
+  assert.equal(external.graphCalls,n)
+  assert.equal(await photo('91001'),'https://test.cdninstagram.com/91001.jpg')
+  assert.equal(await photo('91002'),'')
+  assert.equal(await photo('91003'),'')
+  external.metaFailure = {path:'/91001',code:200,message:'API access blocked.'}
+  try {
+    assert.deepEqual(await api('contacts/91001/photo'), { url: '', backoff: true })
+    external.metaFailure = {path:'/91001',code:4,message:'Rate limited'}
+    assert.deepEqual(await api('contacts/91001/photo'), { url: '', backoff: true })
+    external.metaFailure = {path:'/91001',code:10,message:'Insufficient permissions'}
+    assert.deepEqual(await api('contacts/91001/photo'), { url: '', backoff: false })
+    assert.equal((await api('system')).protected,false)
+  } finally { delete external.metaFailure }
+})
+
+const tick7 = async () => (await mf.getWorker()).scheduled({
+  scheduledTime: Date.UTC(2026, 11, 23, 8, 3), cron: '* * * * *',
+})
+const waitQueue = async () => db.prepare("INSERT OR REPLACE INTO settings VALUES('queue_until',unixepoch()+120)").run()
+const resumeQueue = async () => db.prepare("DELETE FROM settings WHERE key='queue_until'").run()
+const incoming7 = id => comment(id, id, 'drop07 secret text', '770000')
+
+test('v0.7 encrypted overflow survives receipt rotation and runs once on a cron wakeup', async () => {
+  await create({trigger:'comment'}, {keywords:'drop07',media_id:'770000'})
+  await waitQueue()
+  const n = calls.length
+  assert.equal(await event(incoming7('770001')),200)
+  const q = await db.prepare("SELECT * FROM delivery_queue WHERE recipient='770001'").first()
+  assert.equal(q.state,'ready')
+  assert.doesNotMatch(q.body,/secret text|ipek|drop07/)
+  assert.ok(q.body.length>40)
+  const metrics = (await api('system')).queue
+  assert.ok(metrics.ready>=1)
+  assert.ok(metrics.until*1000>Date.now())
+  assert.doesNotMatch(JSON.stringify(metrics), /770001|secret text|drop07/)
+  await tick7()
+  assert.equal(calls.length,n)
+  await db.prepare('DELETE FROM webhook_logs WHERE id=?').bind(q.receipt).run()
+  await resumeQueue()
+  await tick7()
+  await tick7()
+  assert.equal(calls.length,n+1)
+  assert.deepEqual(calls.at(-1).recipient,{comment_id:'770001'})
+  assert.equal(await emit(incoming7('770001')),'duplicate')
+})
+
+test('v0.7 a paused batch drains in order across cron wakes without duplicate sends', async () => {
+  const ids = Array.from({ length: 7 }, (_, i) => String(771100 + i))
+  const n = calls.length
+  await waitQueue()
+  assert.equal(await event({ changes: ids.flatMap(id => incoming7(id).changes) }), 200)
+  assert.equal((await api('system')).queue.ready, ids.length)
+  assert.equal(calls.length, n)
+  await resumeQueue()
+  for (let i = 0; i < ids.length; i++) await tick7()
+  assert.deepEqual(calls.slice(n).map(c => c.recipient.comment_id), ids)
+  assert.equal((await api('system')).queue.ready, 0)
+})
+
+test('v0.7 STOP takes precedence over queued work, including mixed batches', async () => {
+  await waitQueue()
+  const n = calls.length
+  await event(incoming7('770002'))
+  await event({...incoming7('770003'),messaging:[...dm('770002','STOP').messaging,...dm('770003','DURDUR').messaging]})
+  for (const id of ['770002','770003'])
+    assert.ok(await db.prepare('SELECT 1 FROM opt_outs WHERE user_id=?').bind(id).first())
+  await resumeQueue()
+  await tick7()
+  await tick7()
+  assert.equal(calls.length,n)
+})
+
+test('v0.7 expired and interrupted jobs go to review with no content or automatic resend', async () => {
+  await waitQueue()
+  const n = calls.length
+  for (const id of ['770004','770005']) await event(incoming7(id))
+  await db.prepare("UPDATE delivery_queue SET created=unixepoch()-901 WHERE recipient='770004'").run()
+  await db.prepare("UPDATE delivery_queue SET started=unixepoch()-301,state='working' WHERE recipient='770005'").run()
+  await resumeQueue()
+  await tick7()
+  const issues = (await api('system')).queue.issues.map(i=>i.issue)
+  assert.ok(issues.includes('stale') && issues.includes('interrupted'))
+  assert.equal(await db.prepare("SELECT count(*) n FROM delivery_queue WHERE state='review' AND (recipient<>'' OR body<>'')").first('n'),0)
+  await tick7()
+  assert.equal(calls.length,n)
+})
+
+test('v0.7 rate limit holds new jobs, stops bypass the hold, disabled rules remain disabled', async () => {
+  const rule = await create({trigger:'comment'}, {keywords:'qtest7',media_id:'770111'})
+  assert.equal(await emit(comment('77999','77999','qtest7','770111')),'send_error')
+  const n = calls.length
+  assert.ok((await api('system')).queue.until*1000>Date.now())
+  await event(comment('770007','770007','qtest7','770111'))
+  await db.prepare('UPDATE automations SET active=0 WHERE id=?').bind(rule.id).run()
+  await resumeQueue()
+  await tick7()
+  assert.equal(calls.length,n)
+  assert.equal(await db.prepare('SELECT active FROM automations WHERE id=?').bind(rule.id).first('active'),0)
+})
+
+test('v0.7 reopening a populated pre-queue database preserves active and paused rules, chats and STOP', async () => {
+  const legacy = start()
+  try {
+    const d = await legacy.getD1Database('DB')
+    const sql = readFileSync('schema.sql','utf8').replace(/-- 0\.7:[\s\S]*?queue_contact[^;]*;/,'')
+    await d.batch(sql.replace(/^--.*$/gm,'').split(';').map(q=>q.trim()).filter(Boolean).map(q=>d.prepare(q)))
+    await d.prepare("INSERT INTO automations(name,keywords,opening,active) VALUES('old','x','Hi',1),('off','y','Bye',0)").run()
+    await d.prepare("INSERT INTO contacts(user_id,username,paused) VALUES('78','demo',1)").run()
+    await d.prepare("INSERT INTO inbox(user_id,direction,content) VALUES('78','in','preserve')").run()
+    await d.prepare("INSERT INTO opt_outs(user_id) VALUES('79')").run()
+    const snapshot = async () => Promise.all(['automations','contacts','inbox','opt_outs'].map(async t =>
+      (await d.prepare('SELECT * FROM '+t).all()).results))
+    const before = await snapshot()
+    assert.equal(await d.prepare("SELECT name FROM sqlite_master WHERE name='delivery_queue'").first(),null)
+    for(let i=0;i<2;i++) await legacy.dispatchFetch(base+'/api/state')
+    assert.equal(await d.prepare('SELECT count(*) n FROM delivery_queue').first('n'),0)
+    assert.deepEqual(await snapshot(),before)
+  } finally { await legacy.dispose() }
 })
