@@ -39,6 +39,9 @@ function panel() {
     collapsed: localStorage.getItem('compact') === 'yes',
     mobile: compactScreen.matches,
     drawer: false,
+    templatesOpen: false,
+    bootError: false,
+    retryView: null,
     reveal: false,
     range: 7,
     search: '',
@@ -438,8 +441,10 @@ function panel() {
       localStorage.setItem('theme', this.theme)
     },
     fold() {
-      if (this.mobile) this.drawer = !this.drawer
-      else {
+      if (this.mobile) {
+        this.drawer = !this.drawer
+        this.$nextTick(() => (this.drawer ? this.$refs.closeMenu : this.$refs.openMenu).focus())
+      } else {
         this.collapsed = !this.collapsed
         localStorage.setItem('compact', this.collapsed ? 'yes' : 'no')
       }
@@ -497,6 +502,21 @@ function panel() {
         labels: [4 * unit, 3 * unit, 2 * unit, unit, 0],
         sum: columns.reduce((sum, d) => sum + d.value, 0),
       }
+    },
+    get ruleStates() {
+      const { rules, stats } = this.dashboard
+      const active = stats.active || 0
+      return [
+        ['all', this.t('Tümü', 'All'), rules.length],
+        ['active', this.t('Aktif', 'Active'), active],
+        ['paused', this.t('Duraklatıldı', 'Paused'), rules.length - active],
+      ]
+    },
+    clearFilters() {
+      this.search = ''
+      if (this.tab === 'rules') this.ruleFilter = 'all'
+      else this.logFilter = 'all'
+      this.$refs[this.tab + 'Search'].focus()
     },
     get visibleRules() {
       const q = this.search.trim().toLocaleLowerCase(this.lang)
@@ -1215,12 +1235,19 @@ function panel() {
       this.failed = failed
       this.timer = setTimeout(() => (this.notice = ''), 4500)
     },
-    async run(fn) {
+    async run(fn, view = null) {
       if (this.busy) return
       this.busy = true
+      if (view) this.retryView = null
       try {
         await fn()
       } catch (e) {
+        if (view && this.signed && e.message !== 'session') {
+          this.retryView = view
+          this.drawer = false
+          this.$nextTick(() => this.$refs.retryNotice.focus())
+          return
+        }
         this.toast(
           {
             backup: this.t(
@@ -1261,6 +1288,8 @@ function panel() {
       if (!r.ok) {
         if (r.status === 401) {
           this.signed = false
+          this.drawer = false
+          this.retryView = null
           this.alerts = { unread: [], problems: [] }
           this.snippets = []
           this.noticesOpen = false
@@ -1297,13 +1326,17 @@ function panel() {
         this.mobile = e.matches
         this.drawer = false
       })
-      await this.run(async () => {
-        try {
-          await this.load()
-        } catch (e) {
-          if (e.message !== 'session') throw e
-        }
-      })
+      await this.run(() => this.startPanel())
+    },
+    async startPanel() {
+      this.bootError = false
+      this.ready = false
+      try {
+        await this.load()
+      } catch (e) {
+        if (e.message === 'session') return
+        this.bootError = true
+      }
     },
     async load() {
       this.state = await this.api('state')
@@ -1341,8 +1374,15 @@ function panel() {
         }
         this.scrollThread()
       }
+      const changed = this.tab !== tab
+      if (changed) {
+        this.search = ''
+        this.templatesOpen = false
+      }
+      this.retryView = null
       this.tab = tab
-      this.search = ''
+      if (this.ready && (changed || this.drawer))
+        this.$nextTick(() => this.$refs.pageTitle.focus({ preventScroll: true }))
       this.drawer = false
       history.replaceState(null, '', tab === 'setup' ? '/setup' : tab === 'home' ? '/' : '/#' + tab)
       window.scrollTo(0, 0)
@@ -1352,7 +1392,7 @@ function panel() {
         await this.api('login', 'POST', { password: this.password })
         this.password = ''
         this.reveal = false
-        await this.load()
+        await this.startPanel()
       })
     },
     logout() {
@@ -1397,7 +1437,7 @@ function panel() {
     async refresh() {
       this.dashboard = await this.api('dashboard')
     },
-    go(tab = 'home') {
+    go(tab = 'home', filter = null) {
       return this.run(async () => {
         if (['home', 'rules', 'logs'].includes(tab)) await this.refresh()
         if (tab === 'system' || tab === 'setup') await this.loadSystem()
@@ -1408,8 +1448,9 @@ function panel() {
           await this.loadPeople(this.tab === 'inbox' ? this.offset : 0)
           this.alerts = await this.api('notifications')
         }
+        if (tab === 'rules' && filter) this.ruleFilter = filter
         this.nav(tab)
-      })
+      }, { tab, filter })
     },
     tourIndex: -1,
     get tour() {

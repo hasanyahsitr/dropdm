@@ -11,11 +11,19 @@ const menu = $('#menu'),
 function expand(show) {
   nav.classList.toggle('open', show)
   menu.setAttribute('aria-expanded', String(show))
+  if (show) nav.querySelector('a').focus({ preventScroll: true })
 }
 menu.onclick = () => expand(!nav.classList.contains('open'))
 nav.onclick = () => expand(false)
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') expand(false)
+  if (e.key === 'Escape' && nav.classList.contains('open')) {
+    expand(false)
+    menu.focus({ preventScroll: true })
+  }
+})
+nav.addEventListener('focusout', (e) => {
+  if (e.relatedTarget && !nav.contains(e.relatedTarget) && e.relatedTarget !== menu)
+    expand(false)
 })
 document.addEventListener('click', (e) => {
   if (!e.target.closest('header')) expand(false)

@@ -21,13 +21,65 @@ import {
 
 const mf = start()
 
-test('Inbox distinguishes STOP, missing and expired windows, filters and contact drafts', async () => {
-  const ui = runInNewContext(readFileSync('src/ui/app.client', 'utf8') + '\npanel()', {
+function panelFixture() {
+  return runInNewContext(readFileSync('src/ui/app.client', 'utf8') + '\npanel()', {
     document: { documentElement: { dataset: {} } },
     location: { pathname: '/', origin: 'https://example.com' },
     localStorage: { getItem: () => null },
     matchMedia: () => ({ matches: false }),
+    history: { replaceState() {} },
+    window: { scrollTo() {} },
   })
+}
+
+test('Dashboard shortcuts filter rules, preserve search on refresh and recover from no matches', async () => {
+  const ui = panelFixture()
+  ui.$nextTick = (fn) => fn()
+  let focused = false
+  ui.$refs = { pageTitle: { focus() {} }, rulesSearch: { focus() { focused = true } } }
+  ui.api = async () => ({
+    rules: [{ active: 1, name: 'Aktif' }, { active: 0, name: 'FİYAT' }],
+    stats: { active: 1 },
+  })
+  await ui.go('rules', 'paused')
+  assert.equal(ui.ruleStates[2][2], 1)
+  assert.equal(ui.visibleRules[0].name, 'FİYAT')
+  ui.search = 'yok'
+  await ui.go('rules')
+  assert.equal(ui.visibleRules.length, 0)
+  ui.clearFilters()
+  assert.equal(ui.visibleRules.length, 2)
+  assert.equal(focused, true)
+})
+
+test('Panel distinguishes session expiry from boot failures and retries failed navigation', async () => {
+  const ui = panelFixture()
+  ui.api = async () => { throw Error('session') }
+  await ui.run(() => ui.startPanel())
+  assert.equal(ui.bootError, false)
+  assert.equal(ui.signed, false)
+  ui.api = async () => { throw Error('offline') }
+  await ui.run(() => ui.startPanel())
+  assert.equal(ui.bootError, true)
+  ui.api = async () => ({})
+  ui.loadSystem = async () => {}
+  await ui.run(() => ui.startPanel())
+  assert.equal(ui.bootError, false)
+  assert.equal(ui.signed, true)
+  ui.$nextTick = () => {}
+  ui.api = async () => { throw Error('offline') }
+  await ui.go('rules', 'active')
+  assert.equal(ui.tab, 'setup')
+  assert.equal(ui.ruleFilter, 'all')
+  ui.api = async () => ({ rules: [], stats: {} })
+  await ui.go(ui.retryView.tab, ui.retryView.filter)
+  assert.equal(ui.tab, 'rules')
+  assert.equal(ui.ruleFilter, 'active')
+  assert.equal(ui.retryView, null)
+})
+
+test('Inbox distinguishes STOP, missing and expired windows, filters and contact drafts', async () => {
+  const ui = panelFixture()
   const now = Math.floor(Date.now() / 1000)
   const open = { user_id: '11', username: 'deniz.art', tags: 'FİYAT', last_in: now }
   const paused = { user_id: '22', last_in: now, paused: 1 }

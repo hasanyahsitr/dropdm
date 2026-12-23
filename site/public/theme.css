@@ -25,10 +25,10 @@
   unicode-range: U+0100-024F, U+1E00-1EFF;
 }
 :root {
-  --ink: #101626;
-  --blue: #2f54f7;
-  --copy: #535e75;
-  --line: #dee4ed;
+  --ink: #111e39;
+  --blue: #264de2;
+  --copy: #455673;
+  --line: #dfe5f0;
   --paper: #fbfcff;
   --pale: #f0f4ff;
   color: var(--ink);
@@ -271,6 +271,12 @@ h1 {
   line-height: 1.6;
   max-width: 465px;
   letter-spacing: -0.015em;
+  text-wrap: pretty;
+}
+.pitch > .pitch-tools {
+  margin-top: 14px;
+  font-size: 15px;
+  line-height: 1.55;
 }
 .pitch > p a {
   color: var(--blue);
@@ -567,7 +573,7 @@ h1 {
 }
 .floating small span {
   font-weight: 450;
-  color: #7a8191;
+  color: #586781;
 }
 .floating strong {
   font-weight: 600;
@@ -985,6 +991,11 @@ footer .row,
   #menu {
     display: flex;
     font-size: 21px;
+    min-width: 42px;
+    min-height: 42px;
+    justify-content: center;
+    align-items: center;
+    margin-right: -8px;
   }
   nav {
     display: none;
@@ -1090,8 +1101,8 @@ footer .row,
     color: var(--blue);
   }
   .hero {
-    padding: 50px 0 38px;
-    gap: 33px;
+    padding: 33px 0 38px;
+    gap: 24px;
   }
   .eyebrow {
     font-size: 11px;
@@ -1108,6 +1119,7 @@ footer .row,
     font-size: 16px;
     padding: 0 1%;
   }
+  .pitch > .pitch-tools { font-size: 14px; margin-top: 10px }
   .actions {
     gap: 9px;
     margin: 24px 0 14px;
@@ -1497,7 +1509,7 @@ nav { gap: clamp(14px, 2vw, 32px) }
 }
 .screen-choice .ic:last-child { margin-left: auto; opacity: 0 }
 .screen-choice:hover { background: var(--pale) }
-.screen-choice[aria-pressed="true"] { color: var(--blue); background: #eaf0ff }
+.screen-choice[aria-pressed="true"] { color: var(--blue); background: #eaf0ff; box-shadow: inset 3px 0 var(--blue) }
 .screen-choice[aria-pressed="true"] .ic:last-child { opacity: 1 }
 .screen-list p { margin: 24px 0 16px; font-size: 16px }
 .screen-list a { color: var(--blue); font-weight: 650 }
@@ -1529,6 +1541,18 @@ nav { gap: clamp(14px, 2vw, 32px) }
   border-radius: 12px;
 }
 .panel-zoom:hover .ic { background: var(--blue); color: white }
+@keyframes preview-in {
+  from { opacity: 0; translate: 0 7px }
+  to { opacity: 1; translate: 0 0 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel-zoom:not([hidden]), [data-description]:not([hidden]), nav.open {
+    animation: preview-in .22s ease-out;
+  }
+  .from { animation: preview-in .35s .08s backwards }
+  .to { animation: preview-in .35s .34s backwards }
+  .screen-choice:active, .btn:active { transform: scale(.97) }
+}
 #lightbox { background: white }
 #lightbox button { background: #fff; color: var(--ink); box-shadow: 0 2px 12px #10162630 }
 @media (max-width: 980px) {
@@ -1536,6 +1560,7 @@ nav { gap: clamp(14px, 2vw, 32px) }
   .screen-list [role="group"] { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px }
   .screen-choice { flex-direction: column; font-size: clamp(12px,2.6vw,16px); text-align: center; gap: 6px; padding: 10px 2px; margin: 0 }
   .screen-choice .ic:last-child { display: none }
+  .screen-choice[aria-pressed="true"] { box-shadow: inset 0 -3px var(--blue) }
   .screen-list p { margin: 14px 0 8px; font-size: 15px }
   .panel-zoom { border-radius: 12px }
   .panel-zoom .ic { width: 30px; height: 30px; padding: 7px; top: 6px; right: 6px }

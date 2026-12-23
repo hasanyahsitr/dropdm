@@ -54,7 +54,7 @@ ${[
   .join('')}</nav>
 <div class="tools"><a id="lang" href="${url(t('en', 'tr'), privacy)}" hreflang="${t('en', 'tr')}" aria-label="${t('English', 'Türkçe')}">${i('globe')}${t('EN', 'TR')}</a>
 ${ext(repo, i('github') + 'GitHub' + i('up'), 'gh')}
-<button type="button" id="menu" aria-haspopup="true" aria-expanded="false" aria-controls="nav" aria-label="${t('Menü', 'Menu')}">${i('menu')}</button></div>
+<button type="button" id="menu" aria-expanded="false" aria-controls="nav" aria-label="${t('Menü', 'Menu')}">${i('menu')}</button></div>
 </div></header>
 <main>${body}</main>
 <footer><div class="wrap"><div class="row"><a class="brand" href="${home}">${mark}</a><div class="footlinks"><a href="${url(lang, true)}">${t('Gizlilik', 'Privacy')}</a>${ext(repo + '/blob/main/LICENSE', t('MIT lisansı', 'MIT license'))}${ext(repo, 'GitHub')}${ext(sponsors, i('heart') + ' GitHub Sponsors', 'support')}</div></div>
@@ -69,8 +69,12 @@ export function landing(lang) {
 <div class="eyebrow launch"><a href="#updates">v${version} ${i('arrow')}</a>${t('Yayın öncesi DM testi', 'Pre-launch DM test')}</div>
 <h1>${t('Yorumdan DM’e,', 'Comment to DM,')}<br><em>${t('tam otomatik.', 'on autopilot.')}</em></h1>
 <p>${t(
-  'Instagram DM otomasyonlarını kendi Cloudflare hesabında ücretsiz kotalarla 0 TL’ye çalıştır. Akışlarını <a href="#mcp">ChatGPT, Claude, Gemini CLI, Grok Build, Cursor veya Antigravity</a> ile yönet. <a href="#integrations">n8n, Make veya Zapier</a> ile müşteri taleplerini ekibine ilet.',
-  'Run Instagram DM automations on your own Cloudflare account for free within usage limits. Manage flows with <a href="#mcp">ChatGPT, Claude, Gemini CLI, Grok Build, Cursor or Antigravity</a>. Route leads to your team with <a href="#integrations">n8n, Make or Zapier</a>.',
+  'Instagram’da “rehber” yazanlara bağlantıyı otomatik gönder. DropDM kendi Cloudflare hesabında ücretsiz kotalarla çalışır.',
+  'Send a link automatically when someone comments “guide” on Instagram. DropDM runs on your own Cloudflare account within free usage limits.',
+)}</p>
+<p class="pitch-tools">${t(
+  'Akışlarını <a href="#mcp">ChatGPT, Claude, Gemini CLI, Grok Build, Cursor veya Antigravity</a> ile yönet. Talepleri <a href="#integrations">n8n, Make veya Zapier</a> ile ekibine ilet.',
+  'Manage flows with <a href="#mcp">ChatGPT, Claude, Gemini CLI, Grok Build, Cursor or Antigravity</a>. Route leads with <a href="#integrations">n8n, Make or Zapier</a>.',
 )}</p>
 <div class="actions"><a class="btn primary" href="#setup">${t('5 Dakikada Kur', '5-minute setup')}${i('arrow')}</a>${ext(repo, i('github') + t('GitHub’da İncele', 'View on GitHub'), 'btn')}</div>
 <div class="perks">${i('check')}${t('MIT lisansı', 'MIT license')}${i('check')}<a href="#capacity">${t('Ücretsiz kotanı hesapla', 'Estimate free usage')}</a></div>
